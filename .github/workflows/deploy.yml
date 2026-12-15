@@ -4,14 +4,13 @@ on:
   push:
     branches:
       - main
-      - develop
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy frontend
+      - name: Deploy plt2 frontend
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -21,25 +20,23 @@ jobs:
           script: |
             set -e
 
-            if [ "${{ github.ref_name }}" = "main" ]; then
-              PROJECT_DIR="/root/resume-website"
-              BRANCH="main"
-              SERVICE="frontend"
-            elif [ "${{ github.ref_name }}" = "develop" ]; then
-              PROJECT_DIR="/root/resume-website-plt"
-              BRANCH="develop"
-              SERVICE="plt-frontend"
-            else
+            if [ "${{ github.ref_name }}" != "main" ]; then
               echo "Unsupported branch: ${{ github.ref_name }}"
               exit 1
             fi
 
-            cd "$PROJECT_DIR/frontend"
+            PROJECT_DIR="/root/resume-website-plt2"
+            REPO="git@github-bakiev:TheFimerHub/ResumeSingularity.git"
 
-            git fetch origin
-            git reset --hard "origin/$BRANCH"
+            if [ ! -d "$PROJECT_DIR/.git" ]; then
+              git clone --branch main "$REPO" "$PROJECT_DIR"
+            fi
 
             cd "$PROJECT_DIR"
 
-            docker compose up -d --build --force-recreate "$SERVICE"
-            docker compose ps "$SERVICE"
+            git remote set-url origin "$REPO"
+            git fetch origin
+            git reset --hard origin/main
+
+            docker compose up -d --build --force-recreate
+            docker compose ps

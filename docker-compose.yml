@@ -6,11 +6,11 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
-    container_name: resume-singularity-web
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/plt2/}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/plt/api/v1/}
+    container_name: plt2-frontend
     ports:
-      - "5371:80"
+      - "127.0.0.1:5373:80"
     environment:
       - NODE_ENV=production
     restart: unless-stopped
