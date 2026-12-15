@@ -119,9 +119,9 @@ const Auth = () => {
                     scenario: 'auth.login',
                     stage: 'auth.postLogin.redirect',
                     ok: true,
-                    flags: { destinationKind: 'recruiterProfile' },
+                    flags: { destinationKind: 'recruitmentRequests' },
                 }));
-                return '/profile';
+                return '/recruitment-requests';
             }
         } catch (err) {
             logDebug109(() => ({

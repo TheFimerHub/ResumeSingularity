@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
+import { requestTitle } from '../components/recruitment/requests/requestUtils.js';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
 import { getStoredRole } from '../services/authApi.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
@@ -453,7 +454,7 @@ const RecruitmentRequestPage = () => {
                         <header className="catalog__head">
                             <div className="catalog__headText">
                                 <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, request.status)}</p>
-                                <h1 className="catalog__title">{request.companyName || 'Заявка'}</h1>
+                                <h1 className="catalog__title">{requestTitle(request, specialities)}</h1>
                                 <p className="catalog__lead">
                                     Нужно {needed} · принято {accepted} · формат: {labelOf(COOPERATION_FORMAT, request.cooperationFormat)}
                                 </p>

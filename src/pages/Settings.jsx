@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import StudentProfileResume from '../components/studentProfileResume/StudentProfileResume.jsx';
 import RecruiterProfile from '../components/recruiterProfile/RecruiterProfile.jsx';
-import RecruiterRequestsSection from '../components/settings/RecruiterRequestsSection.jsx';
 import { getStudentMe, getRecruiterMe } from '../services/getApi.js';
 import {
     getEducationDetailsByStudentId,
@@ -181,9 +180,9 @@ const SettingsPage = () => {
     const showProfileShell = loading || isStudentProfile || isRecruiterProfile;
 
     return (
-        <>
+        <div className={isRecruiterProfile ? 'partnerAccountShell' : undefined}>
             <Header />
-            <main className={`accountPage${showProfileShell ? ' accountPage--profile' : ''}`}>
+            <main className={`accountPage${showProfileShell ? ' accountPage--profile' : ''}${isRecruiterProfile ? ' accountPage--partner' : ''}`}>
                 <div className={`accountPage__inner${showProfileShell ? ' accountPage__inner--wide' : ''}`}>
                     {loading ? (
                         <div className="accountPage__muted">Загрузка…</div>
@@ -251,12 +250,11 @@ const SettingsPage = () => {
                                 profile={profile}
                                 onSaved={() => loadProfile({ soft: true })}
                             />
-                            <RecruiterRequestsSection recruiterId={profile.id} />
                         </>
                     ) : null}
                 </div>
             </main>
-        </>
+        </div>
     );
 };
 

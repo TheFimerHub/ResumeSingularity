@@ -1,263 +1,135 @@
-.recruiterProfile.studentProfileResume .studentProfileResume__profileCard {
-    height: auto;
-    min-height: 368px;
-    overflow: visible;
+.partnerSettings {
+    width: min(1200px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 48px 0 64px;
+    color: #fff;
+    font: 400 14px/1.4 'StratosSemiLight', Arial, sans-serif;
+    --partner-accent: #ff59c2;
 }
-
-.recruiterProfile__panel {
-    width: 100%;
-    box-sizing: border-box;
-    border: 1px solid #41464B;
-    border-radius: 32px;
-    background: linear-gradient(90deg, #202123 0%, #121315 100%);
-    padding: 20px 24px;
+.partnerSettings * { box-sizing: border-box; }
+.partnerSettings h1 { margin: 0 0 24px; font-size: 32px; font-weight: 400; line-height: 1.2; }
+.partnerSettings h2 { margin: 0 0 24px; font-size: 20px; font-weight: 400; }
+.partnerSettings h2 span { color: #b3b5b7; font-size: 14px; }
+.partnerSettings p { margin: 0; }
+.partnerSettings__layout { display: grid; grid-template-columns: minmax(0, 805px) minmax(280px, 379px); gap: 16px; align-items: start; }
+.partnerSettings__editor { display: grid; gap: 16px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.partnerSettings__panel { padding: 32px; border-radius: 32px; background: linear-gradient(110deg, #202123, #252728); min-width: 0; }
+.partnerSettings__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.partnerSettings__field { display: grid; align-content: start; gap: 8px; min-width: 0; color: #b3b5b7; }
+.partnerSettings__field input { width: 100%; min-width: 0; height: 41px; padding: 10px 16px; border: 1px solid transparent; border-radius: 8px; background: #191a1b; color: #fff; font: inherit; outline: none; }
+.partnerSettings__field input:hover:not(:disabled) { border-color: #737d85; }
+.partnerSettings__field input:focus { border-color: var(--partner-accent); box-shadow: 0 0 0 1px var(--partner-accent); }
+.partnerSettings__field input[aria-invalid='true'] { border-color: #ff8380; }
+.partnerSettings__field input:read-only { color: #b3b5b7; }
+.partnerSettings__photo { display: flex; gap: 16px; align-items: center; padding: 8px 16px; margin-top: 24px; background: #41464b; border-radius: 12px; }
+.partnerSettings__photo > div:nth-child(2) { flex: 1; min-width: 0; }
+.partnerSettings__photo span { color: #b3b5b7; overflow-wrap: anywhere; }
+.partnerSettings__photo .partnerSettings__button { margin-left: auto; }
+.partnerSettings__avatar { display: grid; place-items: center; width: 64px; height: 64px; flex: none; overflow: hidden; border-radius: 50%; background: #654357; }
+.partnerSettings__avatar span { font-size: 20px; color: #ffb8e5; }
+.partnerSettings__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.partnerSettings__button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 22px; border: 0; border-radius: 12px; background: #41464b; color: #fff; text-decoration: none; font: 400 14px/1.2 'Sansation', Arial, sans-serif; cursor: pointer; }
+.partnerSettings__button:hover { background: #51575d; }
+.partnerSettings__button--primary { background: #e53bcf; }
+.partnerSettings__button--primary:hover { background: #ff59c2; }
+.partnerSettings__button--white { min-height: 34px; padding: 8px 12px; background: #fff; color: #2f2f2f; }
+.partnerSettings__button--white:hover { background: #eee; }
+.partnerSettings__button:focus-visible { outline: 2px solid #ffb8e5; outline-offset: 3px; }
+.partnerSettings__button:active { transform: translateY(1px); }
+.partnerSettings__button:disabled, .partnerSettings fieldset:disabled { opacity: 0.6; cursor: wait; }
+.partnerSettings__email { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 24px; }
+.partnerSettings__preview { position: sticky; top: 104px; }
+.partnerSettings__card { padding: 16px; background: #131313; border-radius: 20px; overflow-wrap: anywhere; }
+.partnerSettings__cardHead { display: flex; align-items: center; gap: 12px; }
+.partnerSettings__cardHead span, .partnerSettings dt, .partnerSettings__hint { color: #b3b5b7; }
+.partnerSettings dl { margin: 18px 0 0; }
+.partnerSettings dd { margin: 4px 0 0; }
+.partnerSettings__hint { margin-top: 16px !important; }
+.partnerSettings__saveBar { position: sticky; top: 88px; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 16px; margin: 0 0 24px; background: #202123; border: 1px solid #74425f; border-radius: 20px; }
+.partnerSettings__saveBar > div { display: flex; flex: none; gap: 8px; }
+.partnerSettings__error, .partnerSettings__success { margin: 12px 0 !important; color: #ff8380; }
+.partnerSettings__success { color: #b8ff65; }
+.partnerSettings .stepForm__citySelect { width: 100%; }
+@media (max-width: 900px) {
+    .partnerSettings__layout { grid-template-columns: minmax(0, 1fr) 300px; }
+    .partnerSettings__panel { padding: 24px; }
+    .partnerSettings__grid { grid-template-columns: 1fr; }
 }
-
-.recruiterProfile__toggle {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: #ffffff;
-    font-family: 'StratosSemiLight', sans-serif;
-    font-size: 16px;
-    cursor: pointer;
-    text-align: left;
-}
-
-.recruiterProfile__chevron {
-    width: 10px;
-    height: 10px;
-    border-right: 2px solid #ffffff;
-    border-bottom: 2px solid #ffffff;
-    transform: rotate(45deg);
-    transition: transform 0.2s ease;
-}
-
-.recruiterProfile__chevron.is-open {
-    transform: rotate(-135deg);
-}
-
-.recruiterProfile__body {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-top: 20px;
-}
-
-.recruiterProfile__grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-}
-
-.recruiterProfile__field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    color: #B3B5B7;
-    font-size: 13px;
-    font-family: 'StratosSemiLight', sans-serif;
-}
-
-.recruiterProfile__field input {
-    box-sizing: border-box;
-    width: 100%;
-    height: 42px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    border: 1px solid #41464B;
-    background: #1A1B1D;
-    color: #ffffff;
-    font-family: 'StratosSemiLight', sans-serif;
-    font-size: 14px;
-    line-height: 1.3;
-    outline: none;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
-}
-
-.recruiterProfile__field input::placeholder {
-    color: #737D85;
-}
-
-.recruiterProfile__field input:focus {
-    border-color: #3E8EFF;
-    background: #151618;
-}
-
-.recruiterProfile__field input[readonly] {
-    opacity: 0.7;
-}
-
-.recruiterProfile__subtitle {
-    margin: 8px 0 0;
-    color: #ffffff;
-    font-family: 'StratosSemiLight', sans-serif;
-    font-size: 15px;
-    font-weight: 400;
-}
-
 @media (max-width: 700px) {
-    .recruiterProfile__grid {
-        grid-template-columns: 1fr;
+    .partnerSettings { width: calc(100% - 32px); padding-top: 24px; }
+    .partnerSettings__layout { grid-template-columns: 1fr; }
+    .partnerSettings__preview { position: static; }
+    .partnerSettings__panel { padding: 20px; border-radius: 24px; }
+    .partnerSettings__saveBar { top: 0; flex-wrap: wrap; }
+    .partnerSettings__saveBar > div { width: 100%; }
+    .partnerSettings__saveBar button { flex: 1; }
+    .partnerSettings__photo { flex-wrap: wrap; padding: 12px; }
+    .partnerSettings__email { grid-template-columns: 1fr; }
+    .partnerSettings__email a { justify-self: start; }
+}
+.accountPage--partner { padding: 0; }
+.accountPage--partner .accountPage__inner--wide { max-width: none; }
+.partnerSettings .citySelect { width: 100%; }
+.partnerSettings .citySelect__trigger { min-height: 41px; border: 1px solid transparent; background: #191a1b; border-radius: 8px; font: inherit; }
+.partnerSettings .citySelect.is-open .citySelect__trigger,
+.partnerSettings .citySelect__trigger:focus-visible { border-color: #ff59c2; outline-color: #ff59c2; }
+.partnerSettings .citySelect__option.is-selected { color: #ffb8e5; }
+.partnerSettings__verified { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #384536; color: #b8ff65; }
+.partnerSettings__dialog { width: min(480px, calc(100% - 32px)); padding: 32px; border: 0; border-radius: 32px; background: #242526; color: #fff; font: inherit; }
+.partnerSettings__dialog::backdrop { background: #000a; }
+.partnerSettings__dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+}
+.partnerSettings__dialog form { display: grid; gap: 20px; }
+.partnerSettings__dialog h2 { margin: 0; }
+.partnerSettings__dialogActions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+
+.partnerSettings .citySelect.has-value .citySelect__trigger { color: #fff; }
+@media (max-width: 700px) {
+    .partnerAccountShell .studentCreatorHeader { position: static; }
+    .partnerAccountShell .studentCreatorHeader__inner { flex-wrap: wrap; }
+    .partnerAccountShell .studentCreatorHeader__nav {
+        flex: 0 0 100%; order: 1; display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        min-height: 44px; height: auto; border-radius: 14px;
+    }
+    .partnerAccountShell .studentCreatorHeader__navButton {
+        font-size: 14px; padding: 4px 2px; white-space: normal;
+        letter-spacing: normal; line-height: 1.2; text-align: center;
     }
 }
-
-.recruiterProfile__initials {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: #333;
-    color: #ffffff;
-    font-family: 'StratosSemiLight', sans-serif;
-    font-size: 48px;
-    letter-spacing: 0.04em;
+@font-face {
+    font-family: 'PartnerSansation';
+    src: url('/landing/assets/Sansation-Regular-CZpz0qAW.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
 }
-
-.recruiterProfile__hint {
-    margin: 8px 0 0;
-    color: #B3B5B7;
-    font-size: 13px;
-    line-height: 1.45;
+.partnerSettings__button { font-family: 'PartnerSansation', Arial, sans-serif; }
+.partnerSettings__field input[data-empty='true'],
+.partnerSettings__field input:placeholder-shown { background: transparent; border-color: #737d85; }
+.partnerSettings input:disabled { background: #2f3032; border-color: #41464b; color: #929498; cursor: not-allowed; }
+.partnerSettings input:disabled::placeholder { color: #929498; }
+.partnerSettings__telegram { position: relative; }
+.partnerSettings__telegram > span { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: #b3b5b7; pointer-events: none; }
+.partnerSettings__telegram input { padding-left: 32px; }
+.partnerSettings__emptyPhoto { display: grid; gap: 8px; margin-top: 24px; color: #b3b5b7; }
+.partnerSettings__dropzone {
+    display: grid; justify-items: center; gap: 8px; width: 100%; padding: 28px 16px;
+    background: #131313; border: 1px dashed #737d85; border-radius: 12px;
+    color: #b3b5b7; font: inherit; text-align: center; cursor: pointer;
 }
-
-.recruiterProfile__choices {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    border: none;
-}
-
-.recruiterProfile__choice {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 0;
-    padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid #41464B;
-    background: #232323;
-    color: #ffffff;
-    cursor: pointer;
-    font-size: 14px;
-    line-height: 1.4;
-}
-
-.recruiterProfile__choice.is-selected {
-    border-color: #3E8EFF;
-    background: rgba(62, 142, 255, 0.12);
-}
-
-.recruiterProfile__radio {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    border: 0;
-}
-
-.recruiterProfile__choice {
-    position: relative;
-}
-
-.recruiterProfile__drop {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 96px;
-    padding: 16px;
-    border: none;
-    border-radius: 16px;
-    background-color: #1A1B1D;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='1' y='1' width='99%25' height='99%25' rx='16' ry='16' fill='none' stroke='%2341464B' stroke-width='1.5' stroke-dasharray='7 7'/%3E%3C/svg%3E");
-    color: #ffffff;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    font-family: 'StratosSemiLight', sans-serif;
-}
-
-.recruiterProfile__drop:hover {
-    background-color: #151618;
-}
-
-.recruiterProfile__dropTitle {
-    font-size: 14px;
-}
-
-.recruiterProfile__dropHint {
-    color: #737D85;
-    font-size: 12px;
-}
-
-.recruiterProfile__field input.recruiterProfile__file {
-    display: none;
-}
-
-.recruiterProfile .citySelect__trigger {
-    min-height: 42px;
-    border-radius: 12px;
-    border-color: #41464B;
-    background-color: #1A1B1D;
-    color: #737D85;
-    font-family: 'StratosSemiLight', sans-serif;
-}
-
-.recruiterProfile .citySelect.has-value .citySelect__trigger {
-    color: #ffffff;
-}
-
-.recruiterProfile .citySelect.is-open .citySelect__trigger {
-    border-color: #3E8EFF;
-    background-color: #151618;
-}
-
-.recruiterProfile__save {
-    width: auto;
-    align-self: flex-start;
-    height: 46px;
-    padding: 0 24px;
-    border: none;
-    border-radius: 12px;
-    background: #3E8EFF;
-    color: #ffffff;
-    font-family: 'StratosSemiLight', sans-serif;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.recruiterProfile__save:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-.recruiterProfile__note {
-    margin: 0;
-}
-
-.recruiterProfile__field--error input,
-.recruiterProfile .recruiterProfile__field--error .citySelect__trigger,
-.recruiterProfile__field--error .recruiterProfile__drop {
-    border-color: #E95A57;
-    box-shadow: 0 0 0 1px #E95A57 inset;
-}
-
-.recruiterProfile__fieldError {
-    margin: 0;
-    color: #E95A57;
-    font-size: 12px;
-    line-height: 1.3;
-}
+.partnerSettings__dropzone img { margin-bottom: 8px; }
+.partnerSettings__dropzone > span:last-child { color: #737d85; }
+.partnerSettings__dropzone:hover { border-color: #ff59c2; background: #191a1b; }
+.partnerSettings__dropzone:focus-visible { outline: 2px solid #ff59c2; outline-offset: 3px; }
+.partnerSettings__unavailable { display: grid; gap: 12px; min-width: 0; padding: 0; margin: 24px 0 0; border: 0; color: #929498; }
+.partnerSettings__unavailable legend { padding: 0; margin-bottom: 8px; }
+.partnerSettings__contactChoices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.partnerSettings__contactChoices label { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border: 1px solid #41464b; border-radius: 8px; cursor: not-allowed; }
+.partnerSettings__unavailable input:not([type='radio']) { width: 100%; min-width: 0; height: 41px; padding: 10px 16px; border: 1px solid #41464b; border-radius: 8px; font: inherit; }
+.partnerSettings__future { opacity: 0.5; margin-top: 12px; }

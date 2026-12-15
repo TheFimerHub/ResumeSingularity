@@ -8,7 +8,6 @@ import Resume from "./pages/Resume.jsx";
 import Settings from "./pages/Settings.jsx";
 import Chats from "./pages/Chats.jsx";
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
-import FloatingButton from './components/floatingButton/FloatingButton.jsx';
 import Auth from './pages/Auth.jsx';
 import StatusError from './pages/StatusError.jsx';
 import ResumeCreator from './pages/ResumeCreator.jsx';
@@ -160,7 +159,6 @@ const AppRoutes = () => {
           <Route path='/error/:code' element={<StatusError />} />
           <Route path='*' element={<StatusError code="404" />} />
         </Routes>
-        <FloatingButton />
 
         {isRouteLoading && (
             <div className="appRouteLoader" aria-label="Загрузка страницы">

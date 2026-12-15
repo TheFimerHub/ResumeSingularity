@@ -17,6 +17,7 @@ import { getAllSpecialities } from '../../../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
     archiveRecruitmentRequest,
+    closeRecruitmentRequest,
     filterRecruitmentRequests,
     listCatalogCities,
     listRecruitmentResponses,
@@ -341,12 +342,31 @@ const RecruiterRequestsPage = () => {
         setResponseRequestFilter('');
     };
 
+    async function handleClose(request) {
+        if (!request?.id || request.status !== 'OPEN' || archivingId) return;
+        if (!window.confirm('Закрыть набор по этой заявке?')) return;
+        setArchivingId(String(request.id));
+        setError('');
+        setNotice('');
+        try {
+            await closeRecruitmentRequest(request.id);
+            setRequests((current) => current.map((row) => (
+                String(row.id) === String(request.id) ? { ...row, status: 'CLOSED' } : row
+            )));
+            setNotice('Заявка закрыта');
+        } catch (failure) {
+            setError(failure.message || 'Не удалось закрыть заявку');
+        } finally {
+            setArchivingId(null);
+        }
+    }
+
     async function handleArchive(request) {
         if (!request?.id) return;
         if (request.status !== 'OPEN' && request.status !== 'CLOSED') return;
 
         const confirmed = window.confirm(
-            'Удаление заявок на сервере не предусмотрено. Отправить заявку в архив?',
+            'Отправить заявку в архив?',
         );
         if (!confirmed) return;
 
@@ -400,7 +420,7 @@ const RecruiterRequestsPage = () => {
     }
 
     return (
-        <div className="requestsPage">
+        <div className="requestsPage requestsPage--list">
             <Header />
             <main className="requestsPage__main">
                 <header className="requestsPage__head">
@@ -458,6 +478,7 @@ const RecruiterRequestsPage = () => {
                                         responsesState={responseStates[String(request.id)]}
                                         onOpenResponses={handleOpenResponses}
                                         onArchive={handleArchive}
+                                        onClose={handleClose}
                                         archiving={archivingId === String(request.id)}
                                     />
                                 ))}

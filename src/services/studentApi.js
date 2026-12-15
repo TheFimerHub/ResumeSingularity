@@ -742,7 +742,7 @@ export const filterSkills = async (filterReq = {}, pageable = { page: 0, size: 2
 };
 
 /** Весь справочник навыков (несколько страниц при необходимости). */
-export const getAllSkills = async () => {
+export const getAllSkills = async ({ throwOnError = false } = {}) => {
     const pageSize = 200;
     const maxPages = 20;
     const byId = new Map();
@@ -766,8 +766,8 @@ export const getAllSkills = async () => {
                 byId.set(String(skill.id), skill);
             });
         }
-    } catch {
-        /* пустой каталог — UI покажет выбранные */
+    } catch (error) {
+        if (throwOnError) throw error;
     }
 
     return [...byId.values()];

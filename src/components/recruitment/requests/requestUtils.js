@@ -40,6 +40,7 @@ export const requestKind = (request) => (
 );
 
 export function requestTitle(request, specialities = []) {
+    if (request?.title?.trim()) return request.title.trim();
     const specialityNames = namesById(request?.specialityIds, specialities);
     if (specialityNames !== '—') return specialityNames;
 

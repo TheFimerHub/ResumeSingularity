@@ -40,14 +40,47 @@ const parseSalary = (value) => {
     const text = String(value ?? '').trim();
     if (!text) return null;
     const amount = Number(text);
-    if (!Number.isInteger(amount) || amount < 0) {
+    if (!Number.isSafeInteger(amount) || amount < 0) {
         throw new Error('Зарплата — целое число от 0');
     }
     return amount;
 };
 
+export function getRecruitmentFormErrors(form, { draft = false } = {}) {
+    const errors = {};
+    const count = optionalText(form.studentCount);
+
+    if ((!draft || count) && (!Number.isInteger(Number(count)) || Number(count) < 1)) {
+        errors.studentCount = 'Укажите целое число от 1';
+    }
+    if (!draft) {
+        if (!idsFrom(form.specialityIds).length) errors.specialityIds = 'Выберите хотя бы одну специальность';
+        if (!idsFrom(form.cityIds).length) errors.cityIds = 'Выберите хотя бы один город';
+        if (!optionalText(form.tasks)) errors.tasks = 'Опишите задачи студента';
+        if (!optionalText(form.qualificationRequirements)) errors.qualificationRequirements = 'Опишите требования к студенту';
+        if (!optionalText(form.workConditions)) errors.workConditions = 'Опишите условия работы';
+    }
+
+    if (form.paid) {
+        try {
+            parseSalary(form.salary);
+        } catch (error) {
+            errors.salary = error.message;
+        }
+    }
+
+    const from = toApiDateTime(form.publishedFrom);
+    const to = toApiDateTime(form.publishedTo);
+    if (form.publishedFrom && !from) errors.publishedFrom = 'Проверьте дату начала публикации';
+    if (form.publishedTo && !to) errors.publishedTo = 'Проверьте дату окончания публикации';
+    if (from && to && from > to) errors.publishedTo = 'Окончание должно быть не раньше начала публикации';
+
+    return errors;
+}
+
 export function emptyRequestForm() {
     return {
+        title: '',
         companyName: '',
         tasks: '',
         qualificationRequirements: '',
@@ -77,6 +110,7 @@ export function formFromRequest(row) {
 
     const count = Number(row?.studentCount);
     return {
+        title: row?.title ?? '',
         companyName: row?.companyName ?? '',
         tasks: row?.tasks ?? '',
         qualificationRequirements: row?.qualificationRequirements ?? '',
@@ -147,6 +181,7 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
+        ...(source.title !== undefined ? { title: optionalText(source.title) } : {}),
         companyName: optionalText(source.companyName),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,

@@ -1,49 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import partnerAvatar from '../../assets/icons/partner-avatar.svg';
+import partnerUpload from '../../assets/icons/partner-upload.svg';
+import PartnerEmailDialog from './PartnerEmailDialog.jsx';
+import { fetchAuthMe } from '../../services/authApi.js';
 import { patchRecruiter, uploadRecruiterPhoto } from '../../services/accountApi.js';
-import { filterCityNames } from '../../services/getApi.js';
+import { filterCityNames, getRecruiterMe } from '../../services/getApi.js';
 import { getImageUrl } from '../../config/api.js';
 import { formatRuPhoneInput, normalizePhoneNumber } from '../../utils/registrationIdentity.js';
 import CitySelect from '../resumeCreator/StepForm/CitySelect/CitySelect.jsx';
 import '../studentProfileResume/studentProfileResume.css';
 import './recruiterProfile.css';
 
-const COOPERATION_OPTIONS = [
-    { value: 'SEMESTER_PROJECT', label: 'Проектная активность на семестр (может не оплачиваться)' },
-    { value: 'SUMMER_PRACTICE', label: 'Летняя профессиональная практика (может не оплачиваться)' },
-    { value: 'INTERNSHIP', label: 'Стажировка (оплачивается, оформление по СМЗ/ИП)' },
-    { value: 'VACANCY', label: 'Вакансия (оплачивается, оформление по ТК РФ)' },
-    { value: 'OTHER', label: 'Другое' },
-];
-
-const READY_OPTIONS = [
-    { value: true, label: 'Да, хочу оставить заявку' },
-    { value: false, label: 'Нет, нужна помощь в оформлении' },
-];
-
-const textOrEmpty = (value) => {
-    const text = String(value ?? '').trim();
-    return text || 'Не указано';
-};
-
-const initialsOf = (profile) => {
-    const letters = [profile?.firstName, profile?.lastName]
-        .map((part) => String(part || '').trim().charAt(0))
-        .filter(Boolean)
-        .join('')
-        .toUpperCase();
-    return letters || 'Р';
-};
-
-const readyFromProfile = (value) => (value === true || value === false ? value : null);
-
 const sameText = (left, right) => String(left ?? '').trim() === String(right ?? '').trim();
 
 const NAME_RE = /^[a-zA-Zа-яёА-ЯЁ']+(?:[ -][a-zA-Zа-яёА-ЯЁ']+)*$/;
 const TG_RE = /^@?[a-zA-Z0-9_]{5,32}$/;
 const TG_NAME_MAX = 32;
-const COMPANY_MAX = 100;
+const COMPANY_MAX = 255;
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
-const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 
 const sanitizeTelegram = (raw) => {
     const value = String(raw ?? '').replace(/[^a-zA-Z0-9_@]/g, '');
@@ -68,12 +43,25 @@ const hasTelegramName = (value) => String(value ?? '').replace(/@/g, '').trim().
 const photoError = (file) => {
     if (!file) return '';
     if (!PHOTO_TYPES.includes(file.type)) return 'Только JPG или PNG';
-    if (file.size > PHOTO_MAX_BYTES) return 'Файл больше 5 МБ';
+    if (file.size > PHOTO_MAX_BYTES) return 'Файл больше 4 МБ';
     return '';
 };
 
 const RecruiterProfile = ({ profile, onSaved }) => {
-    const [open, setOpen] = useState(false);
+    const [emailDialog, setEmailDialog] = useState(false);
+    const [accountEmail, setAccountEmail] = useState(profile?.email || '');
+    const [emailVerified, setEmailVerified] = useState(false);
+    useEffect(() => {
+        let cancelled = false;
+        fetchAuthMe({ notify: false }).then((me) => {
+            if (cancelled) return;
+            setAccountEmail(me.email || profile?.email || '');
+            setEmailVerified(me.emailVerified === true);
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [profile?.email]);
+    const [open, setOpen] = useState(true);
+    const [photoPreview, setPhotoPreview] = useState('');
     const [firstName, setFirstName] = useState(profile?.firstName || '');
     const [lastName, setLastName] = useState(profile?.lastName || '');
     const [middleName, setMiddleName] = useState(profile?.middleName || '');
@@ -83,8 +71,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     const [cityOptions, setCityOptions] = useState([]);
     const photoInputRef = useRef(null);
     const [telegramUsername, setTelegramUsername] = useState(profile?.telegramUsername || '');
-    const [format, setFormat] = useState(profile?.cooperationFormat || '');
-    const [ready, setReady] = useState(() => readyFromProfile(profile?.readyToRequestStudents));
     const [photoFile, setPhotoFile] = useState(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -100,8 +86,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         setCity(profile?.city || '');
         setPhoneNumber(formatRuPhoneInput(profile?.phoneNumber || ''));
         setTelegramUsername(profile?.telegramUsername || '');
-        setFormat(profile?.cooperationFormat || '');
-        setReady(readyFromProfile(profile?.readyToRequestStudents));
         setPhotoFile(null);
         setFieldErrors({});
     }, [profile]);
@@ -146,9 +130,7 @@ const RecruiterProfile = ({ profile, onSaved }) => {
             firstName: nameError(firstName, profile?.firstName, 'имя', true),
             lastName: nameError(lastName, profile?.lastName, 'фамилию', true),
             middleName: nameError(middleName, profile?.middleName, 'отчество', false),
-            companyName: !company
-                ? 'Укажите компанию'
-                : !sameText(companyName, profile?.companyName) && company.length > COMPANY_MAX
+            companyName: !sameText(companyName, profile?.companyName) && company.length > COMPANY_MAX
                     ? `Не длиннее ${COMPANY_MAX} символов`
                     : '',
             city: city.trim() ? '' : 'Выберите город',
@@ -178,7 +160,7 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         if (!sameText(lastName, profile?.lastName) && lastName.trim()) body.lastName = lastName.trim();
         // Необязательные поля можно очистить: пустое значение тоже является изменением.
         if (!sameText(middleName, profile?.middleName)) body.middleName = middleName.trim();
-        if (!sameText(companyName, profile?.companyName) && companyName.trim()) body.companyName = companyName.trim();
+        if (!sameText(companyName, profile?.companyName)) body.companyName = companyName.trim() || null;
         if (!sameText(city, profile?.city) && city.trim()) body.city = city.trim();
         const savedPhone = formatRuPhoneInput(profile?.phoneNumber || '');
         if (!sameText(phoneNumber, savedPhone)) {
@@ -187,9 +169,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         if (!sameText(telegramUsername, profile?.telegramUsername)) {
             body.telegramUsername = telegramUsername.trim();
         }
-        if (format && format !== profile?.cooperationFormat) body.cooperationFormat = format;
-        const savedReady = readyFromProfile(profile?.readyToRequestStudents);
-        if ((ready === true || ready === false) && ready !== savedReady) body.readyToRequestStudents = ready;
 
         if (Object.keys(body).length === 0 && !photoFile) {
             setSaved(false);
@@ -203,12 +182,19 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         try {
             if (Object.keys(body).length > 0) {
                 await patchRecruiter(profile.id, body);
+                if (body.companyName === null) {
+                    const updated = await getRecruiterMe();
+                    if (updated?.companyName?.trim()) {
+                        throw new Error('Сервер пока не поддерживает удаление названия компании. Нужно добавить очистку companyName на бэкенде.');
+                    }
+                }
             }
             if (photoFile) {
                 await uploadRecruiterPhoto(profile.id, photoFile);
             }
             setSaved(true);
             await onSaved?.();
+            window.dispatchEvent(new Event('resume:profile-updated'));
         } catch (err) {
             setError(err?.message || 'Не удалось сохранить');
         } finally {
@@ -229,255 +215,170 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         });
     };
 
-    const fieldClass = (key) =>
-        `recruiterProfile__field${fieldErrors[key] ? ' recruiterProfile__field--error' : ''}`;
+    const photoUrl = photoPreview || (profile?.imagePath ? getImageUrl(profile.imagePath) : '');
+    const fullName = [lastName, firstName, middleName].filter(Boolean).join(' ');
+    const dirty = Boolean(photoFile) || [
+        [firstName, profile?.firstName], [lastName, profile?.lastName],
+        [middleName, profile?.middleName], [companyName, profile?.companyName],
+        [city, profile?.city], [phoneNumber, formatRuPhoneInput(profile?.phoneNumber || '')],
+        [telegramUsername, profile?.telegramUsername],
+    ].some(([value, initial]) => !sameText(value, initial));
 
-    const errorProps = (key) => (fieldErrors[key]
-        ? { 'aria-invalid': true, 'aria-describedby': `recruiter-${key}-error` }
-        : {});
+    useEffect(() => {
+        if (!photoFile || photoError(photoFile)) {
+            setPhotoPreview('');
+            return;
+        }
+        const url = URL.createObjectURL(photoFile);
+        setPhotoPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [photoFile]);
 
-    const renderError = (key) => (fieldErrors[key] ? (
-        <span id={`recruiter-${key}-error`} className="recruiterProfile__fieldError">
-            {fieldErrors[key]}
-        </span>
-    ) : null);
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [dirty]);
 
-    const photoUrl = profile?.imagePath ? getImageUrl(profile.imagePath) : '';
-    const shownFirst = profile?.firstName || 'Имя';
-    const shownLast = profile?.lastName || 'Фамилия';
-    const company = profile?.companyName || 'Компания';
+    function reset() {
+        setFirstName(profile?.firstName || '');
+        setLastName(profile?.lastName || '');
+        setMiddleName(profile?.middleName || '');
+        setCompanyName(profile?.companyName || '');
+        setCity(profile?.city || '');
+        setPhoneNumber(formatRuPhoneInput(profile?.phoneNumber || ''));
+        setTelegramUsername(profile?.telegramUsername || '');
+        setPhotoFile(null);
+        setFieldErrors({});
+        setError('');
+        setSaved(false);
+        if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+
+    function field(key, label, value, setter, attributes = {}) {
+        return (
+            <label className="partnerSettings__field" htmlFor={`recruiter-${key}`}>
+                <span>{label}</span>
+                <div className={key === 'telegramUsername' ? 'partnerSettings__telegram' : undefined}>
+                    {key === 'telegramUsername' && <span aria-hidden="true">@</span>}
+                <input id={`recruiter-${key}`} value={key === 'telegramUsername' ? value.replace(/^@/, '') : value}
+                    data-empty={!value.replace(/^@/, '').trim()}
+                    onChange={(event) => { setter(event.target.value); clearFieldError(key); }}
+                    aria-invalid={Boolean(fieldErrors[key])}
+                    aria-describedby={fieldErrors[key] ? `recruiter-${key}-error` : undefined}
+                    {...attributes} />
+                </div>
+                {fieldErrors[key] && <span className="partnerSettings__error" id={`recruiter-${key}-error`}>{fieldErrors[key]}</span>}
+            </label>
+        );
+    }
 
     return (
-        <div className="studentProfileResume recruiterProfile">
-            <div className="studentProfileResume__layout">
-                <aside className="studentProfileResume__sidebar">
-                    <header className="studentProfileResume__profileCard">
-                        <div className="studentProfileResume__avatar">
-                            {photoUrl ? (
-                                <img src={photoUrl} alt="" className="studentProfileResume__avatarImg" />
-                            ) : (
-                                <span className="recruiterProfile__initials">{initialsOf(profile)}</span>
-                            )}
+        <div className="partnerSettings">
+            <h1>Настройки аккаунта</h1>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); if (!saving) void handleSave(); }}>
+                {dirty && (
+                    <div className="partnerSettings__saveBar">
+                        <p>Вы внесли изменения. Сохраните их, чтобы они не пропали.</p>
+                        <div>
+                            <button type="button" className="partnerSettings__button" disabled={saving} onClick={reset}>Отмена</button>
+                            <button type="submit" className="partnerSettings__button partnerSettings__button--primary" disabled={saving}>
+                                {saving ? 'Сохраняем…' : 'Сохранить'}
+                            </button>
                         </div>
-                        <div className="studentProfileResume__identity">
-                            <h1 className="studentProfileResume__name">
-                                <span>{shownFirst}</span>
-                                <span>{shownLast}</span>
-                            </h1>
-                        </div>
-                        <div className="studentProfileResume__identity studentProfileResume__identity--specialty">
-                            <p className="studentProfileResume__specialty">{company}</p>
-                        </div>
-                    </header>
-                </aside>
-
-                <main className="studentProfileResume__main">
-                    <section className="recruiterProfile__panel" aria-label="Профиль работодателя">
-                        <button
-                            type="button"
-                            className="recruiterProfile__toggle"
-                            aria-expanded={open}
-                            onClick={() => setOpen((prev) => !prev)}
-                        >
-                            <span>Анкета работодателя</span>
-                            <span className={`recruiterProfile__chevron${open ? ' is-open' : ''}`} aria-hidden="true" />
-                        </button>
-
-                        {open ? (
-                            <div className="recruiterProfile__body">
-                                <div className={fieldClass('photo')}>
-                                    <span>Фото</span>
-                                    <button
-                                        id="recruiter-photo"
-                                        type="button"
-                                        className="recruiterProfile__drop"
-                                        onClick={() => photoInputRef.current?.click()}
-                                        {...errorProps('photo')}
-                                    >
-                                        <span className="recruiterProfile__dropTitle">
-                                            {photoFile ? photoFile.name : 'Нажмите, чтобы выбрать фото'}
-                                        </span>
-                                        <span className="recruiterProfile__dropHint">JPG или PNG</span>
-                                    </button>
-                                    <input
-                                        ref={photoInputRef}
-                                        className="recruiterProfile__file"
-                                        type="file"
-                                        accept="image/jpeg,image/png"
-                                        onChange={handlePhotoChange}
-                                    />
-                                    {renderError('photo')}
-                                </div>
-                                <div className="recruiterProfile__grid">
-                                    <label className={fieldClass('firstName')}>
-                                        <span>Имя</span>
-                                        <input
-                                            id="recruiter-firstName"
-                                            value={firstName}
-                                            placeholder="Иван"
-                                            onChange={(e) => {
-                                                setFirstName(e.target.value);
-                                                clearFieldError('firstName');
-                                            }}
-                                            {...errorProps('firstName')}
-                                        />
-                                        {renderError('firstName')}
-                                    </label>
-                                    <label className={fieldClass('lastName')}>
-                                        <span>Фамилия</span>
-                                        <input
-                                            id="recruiter-lastName"
-                                            value={lastName}
-                                            placeholder="Иванов"
-                                            onChange={(e) => {
-                                                setLastName(e.target.value);
-                                                clearFieldError('lastName');
-                                            }}
-                                            {...errorProps('lastName')}
-                                        />
-                                        {renderError('lastName')}
-                                    </label>
-                                </div>
-                                <label className={fieldClass('middleName')}>
-                                    <span>Отчество</span>
-                                    <input
-                                        id="recruiter-middleName"
-                                        value={middleName}
-                                        placeholder="Иванович"
-                                        onChange={(e) => {
-                                            setMiddleName(e.target.value);
-                                            clearFieldError('middleName');
-                                        }}
-                                        {...errorProps('middleName')}
-                                    />
-                                    {renderError('middleName')}
+                    </div>
+                )}
+                {error && <p className="partnerSettings__error" role="alert">{error}</p>}
+                {saved && <p className="partnerSettings__success" role="status">Изменения сохранены</p>}
+                <div className="partnerSettings__layout">
+                    <fieldset disabled={saving} className="partnerSettings__editor">
+                        <section className="partnerSettings__panel">
+                            <h2>Данные профиля</h2>
+                            <div className="partnerSettings__grid">
+                                {field('lastName', 'Фамилия', lastName, setLastName, { autoComplete: 'family-name', maxLength: 50 })}
+                                {field('companyName', 'Название организации', companyName, setCompanyName, { autoComplete: 'organization', maxLength: COMPANY_MAX })}
+                                {field('firstName', 'Имя', firstName, setFirstName, { autoComplete: 'given-name', maxLength: 50 })}
+                                <label className="partnerSettings__field"><span>Ваша должность / роль</span>
+                                    <input disabled value="" placeholder="Должность" />
                                 </label>
-                                <label className={fieldClass('companyName')}>
-                                    <span>Компания</span>
-                                    <input
-                                        id="recruiter-companyName"
-                                        value={companyName}
-                                        placeholder="Название компании"
-                                        onChange={(e) => {
-                                            setCompanyName(e.target.value);
-                                            clearFieldError('companyName');
-                                        }}
-                                        {...errorProps('companyName')}
-                                    />
-                                    {renderError('companyName')}
-                                </label>
-                                <div className={fieldClass('city')}>
-                                    <span>Город</span>
-                                    <CitySelect
-                                        id="recruiter-city"
-                                        value={city}
-                                        options={cityOptions}
-                                        placeholder="Выберите город"
-                                        onChange={(value) => {
-                                            setCity(value);
-                                            clearFieldError('city');
-                                        }}
-                                    />
-                                    {renderError('city')}
+                                {field('middleName', 'Отчество', middleName, setMiddleName, { autoComplete: 'additional-name', maxLength: 50 })}
+                                <div className="partnerSettings__field">
+                                    <label htmlFor="recruiter-city">Город</label>
+                                    <CitySelect id="recruiter-city" value={city} options={cityOptions}
+                                        placeholder="Выберите город" onChange={(value) => { setCity(value); clearFieldError('city'); }} />
+                                    {fieldErrors.city && <span className="partnerSettings__error">{fieldErrors.city}</span>}
                                 </div>
-                                <label className="recruiterProfile__field">
-                                    <span>Логин</span>
-                                    <input value={textOrEmpty(profile?.username)} readOnly />
-                                </label>
-                                <label className="recruiterProfile__field">
-                                    <span>Почта</span>
-                                    <input type="email" value={textOrEmpty(profile?.email)} readOnly />
-                                </label>
-                                <div className="recruiterProfile__grid">
-                                    <label className={fieldClass('phoneNumber')}>
-                                        <span>Телефон</span>
-                                        <input
-                                            id="recruiter-phoneNumber"
-                                            type="tel"
-                                            inputMode="tel"
-                                            value={phoneNumber}
-                                            placeholder="+7"
-                                            onChange={(e) => {
-                                                setPhoneNumber(formatRuPhoneInput(e.target.value));
-                                                clearFieldError('phoneNumber');
-                                            }}
-                                            {...errorProps('phoneNumber')}
-                                        />
-                                        {renderError('phoneNumber')}
-                                    </label>
-                                    <label className={fieldClass('telegramUsername')}>
-                                        <span>Telegram</span>
-                                        <input
-                                            id="recruiter-telegramUsername"
-                                            value={telegramUsername}
-                                            placeholder="@username"
-                                            onChange={(e) => {
-                                                setTelegramUsername(sanitizeTelegram(e.target.value));
-                                                clearFieldError('telegramUsername');
-                                            }}
-                                            {...errorProps('telegramUsername')}
-                                        />
-                                        {renderError('telegramUsername')}
-                                    </label>
-                                </div>
-
-                                <h3 className="recruiterProfile__subtitle">Формат сотрудничества</h3>
-                                <div className="recruiterProfile__choices" role="radiogroup" aria-label="Формат сотрудничества">
-                                    {COOPERATION_OPTIONS.map((option) => (
-                                        <label
-                                            key={option.value}
-                                            className={`recruiterProfile__choice${format === option.value ? ' is-selected' : ''}`}
-                                        >
-                                            <input
-                                                className="recruiterProfile__radio"
-                                                type="radio"
-                                                name="cooperationFormat"
-                                                value={option.value}
-                                                checked={format === option.value}
-                                                onChange={() => { setFormat(option.value); setSaved(false); }}
-                                            />
-                                            <span>{option.label}</span>
-                                        </label>
-                                    ))}
-                                </div>
-
-                                <h3 className="recruiterProfile__subtitle">Готовы подать запрос на подбор студентов?</h3>
-                                <p className="recruiterProfile__hint">
-                                    Мы свяжемся с Вами для уточнения деталей по заявке или поможем оформить ее
-                                </p>
-                                <div className="recruiterProfile__choices" role="radiogroup" aria-label="Готовность оставить заявку">
-                                    {READY_OPTIONS.map((option) => (
-                                        <label
-                                            key={String(option.value)}
-                                            className={`recruiterProfile__choice${ready === option.value ? ' is-selected' : ''}`}
-                                        >
-                                            <input
-                                                className="recruiterProfile__radio"
-                                                type="radio"
-                                                name="readyToRequestStudents"
-                                                checked={ready === option.value}
-                                                onChange={() => { setReady(option.value); setSaved(false); }}
-                                            />
-                                            <span>{option.label}</span>
-                                        </label>
-                                    ))}
-                                </div>
-
-                                {error ? <p className="accountPage__error recruiterProfile__note" role="alert">{error}</p> : null}
-                                {saved ? <p className="accountPage__ok recruiterProfile__note" role="status">Сохранено</p> : null}
-                                <button
-                                    type="button"
-                                    className="recruiterProfile__save"
-                                    onClick={handleSave}
-                                    disabled={saving}
-                                >
-                                    {saving ? 'Сохраняем…' : 'Сохранить'}
-                                </button>
                             </div>
-                        ) : null}
-                    </section>
-                </main>
-            </div>
+                            {photoUrl ? <div className="partnerSettings__photo">
+                                <div className="partnerSettings__avatar">
+                                    {photoUrl ? <img src={photoUrl} alt="Ваше фото" /> : <img src={partnerAvatar} alt="" />}
+                                </div>
+                                <div><p>Ваша фотография</p><span>{photoFile?.name || 'JPG или PNG, до 4 МБ'}</span></div>
+                                <button id="recruiter-photo" type="button" className="partnerSettings__button partnerSettings__button--white" onClick={() => photoInputRef.current?.click()}>
+                                    {photoUrl ? 'Загрузить другое' : 'Загрузить фото'}
+                                </button>
+                            </div> : <div className="partnerSettings__emptyPhoto">
+                                <span>Ваша фотография</span>
+                                <button id="recruiter-photo" type="button" className="partnerSettings__dropzone"
+                                    onClick={() => photoInputRef.current?.click()}>
+                                    <img src={partnerUpload} width={56} height={48} alt="" />
+                                    <span>Загрузите логотип компании или свою фотографию</span>
+                                    <span>формат jpeg/png, не более 4 МБ</span>
+                                </button>
+                            </div>}
+                            <input ref={photoInputRef} type="file" accept="image/jpeg,image/png" hidden onChange={handlePhotoChange} />
+                            {fieldErrors.photo && <p className="partnerSettings__error">{fieldErrors.photo}</p>}
+                        </section>
+                        <section className="partnerSettings__panel">
+                            <h2>Контактные данные <span>(для менеджеров)</span></h2>
+                            <div className="partnerSettings__email">
+                                <div className="partnerSettings__field">
+                                    <label htmlFor="partner-email">Электронная почта {emailVerified && <span className="partnerSettings__verified">Подтверждена</span>}</label>
+                                    <input id="partner-email" type="email" value={accountEmail} readOnly />
+                                </div>
+                                <button type="button" className="partnerSettings__button" onClick={() => setEmailDialog(true)}>Изменить почту</button>
+                            </div>
+                            <div className="partnerSettings__grid">
+                                {field('phoneNumber', 'Телефон', phoneNumber, (value) => setPhoneNumber(formatRuPhoneInput(value)), {
+                                    type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '+7 (900) 000-00-00',
+                                })}
+                                {field('telegramUsername', 'Имя пользователя в Telegram', telegramUsername,
+                                    (value) => setTelegramUsername(sanitizeTelegram(value)), { placeholder: 'username', autoComplete: 'off' })}
+                            </div>
+                            <fieldset className="partnerSettings__unavailable" disabled>
+                                <legend>Выберите предпочтительный способ связи</legend>
+                                <div className="partnerSettings__contactChoices">
+                                    {['Телефон', 'Почта', 'Телеграм'].map((label) => (
+                                        <label key={label}><input type="radio" name="contactPreference" />{label}</label>
+                                    ))}
+                                </div>
+                                <input aria-label="Другой способ связи" placeholder="Другое (указать)" />
+                                <label className="partnerSettings__field"><span>Удобное время для связи</span>
+                                    <input placeholder="Например, по будням с 10:00 до 18:00 МСК" />
+                                </label>
+                            </fieldset>
+                        </section>
+                    </fieldset>
+                    <aside className="partnerSettings__panel partnerSettings__preview">
+                        <h2>Карточка работодателя</h2>
+                        <div className="partnerSettings__card">
+                            <div className="partnerSettings__cardHead">
+                                <div className="partnerSettings__avatar">
+                                    {photoUrl ? <img src={photoUrl} alt="" /> : <img src={partnerAvatar} alt="" />}
+                                </div>
+                                <div><p>{companyName.trim() || fullName || 'Работодатель'}</p><span>{city || 'Город не указан'}</span></div>
+                            </div>
+                            <dl><dt>ФИО</dt><dd>{fullName || 'Не указано'}</dd>
+                                <dt className="partnerSettings__future">Удобное время для связи</dt><dd className="partnerSettings__future">Не указано</dd>
+                            </dl>
+                        </div>
+                        <p className="partnerSettings__hint">Если не указано название компании, на карточке будет отображаться ФИО.</p>
+                    </aside>
+                </div>
+            </form>
+            {emailDialog && <PartnerEmailDialog email={accountEmail} onClose={() => setEmailDialog(false)}
+                onUpdated={(email, verified) => { setAccountEmail(email); setEmailVerified(verified); }} />}
         </div>
     );
 };

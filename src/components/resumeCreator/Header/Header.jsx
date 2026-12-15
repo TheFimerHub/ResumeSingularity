@@ -5,6 +5,7 @@ import Logo from './Logo/Logo.jsx';
 import NavButton from './NavButton/NavButton.jsx';
 import IconButton from './IconButton/IconButton.jsx';
 import Avatar from './Avatar/Avatar.jsx';
+import partnerAvatar from '../../../assets/icons/partner-avatar.svg';
 import chatsIco from '../../../assets/icons/chatsIco.svg';
 import { getImageUrl } from '../../../config/api.js';
 import { getRecruiterMe, getStudentMe } from '../../../services/getApi.js';
@@ -223,14 +224,19 @@ const Header = ({
         };
 
         loadAvatar();
+        window.addEventListener('resume:profile-updated', loadAvatar);
 
         return () => {
             cancelled = true;
+            window.removeEventListener('resume:profile-updated', loadAvatar);
         };
     }, [avatarSrc, location.pathname, role]);
 
     const items = useMemo(() => {
-        const source = navItems || NAV_DEFS;
+        const partnerOrder = ['requests', 'students', 'projects'];
+        const source = navItems || (isRecruiter
+            ? partnerOrder.map((id) => NAV_DEFS.find((item) => item.id === id))
+            : NAV_DEFS);
 
         return source
             .filter((item) => {
@@ -251,9 +257,6 @@ const Header = ({
                     : Boolean(item.disabled);
 
                 let label = item.label;
-                // Только для партнёра: на лендинге и внутренних страницах один и тот же пункт «Центр работодателя».
-                // Студенческий Header сохраняет прежние подписи и пункты.
-                if (isRecruiter && item.id === 'career') label = 'Центр работодателя';
                 if (isRecruiter && item.id === 'requests') label = 'Мои заявки';
 
                 return {
@@ -371,7 +374,7 @@ const Header = ({
     };
 
     return (
-        <header className="studentCreatorHeader">
+        <header className={`studentCreatorHeader${isRecruiter ? ' studentCreatorHeader--partner' : ''}`}>
             <div className="studentCreatorHeader__inner">
                 <Logo />
 
@@ -403,7 +406,7 @@ const Header = ({
                             </IconButton>
 
                             <Avatar
-                                src={displayAvatarSrc}
+                                src={displayAvatarSrc || (role === 'RECRUITER' ? partnerAvatar : undefined)}
                                 onClick={handleAvatar}
                                 onMenuAction={handleAvatarMenu}
                                 alt="Профиль"
