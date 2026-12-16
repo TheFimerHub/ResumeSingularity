@@ -47,7 +47,7 @@ const ProjectsPage = () => {
 
     return (
         <div className="catalog">
-            <Header />
+            <Header designSystem />
             <main className="catalog__main">
                 <header className="catalog__head">
                     <div className="catalog__headText">

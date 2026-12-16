@@ -33,7 +33,7 @@ export function ListTabs({ id, label, items, value, onChange }) {
           onClick={() => onChange(item.id)} onKeyDown={(event) => moveFocus(event, index)}>
           {item.icon}
           {item.label}
-          {item.count > 0 && <CountBadge>{item.count}</CountBadge>}
+          {item.count > 0 && <CountBadge>{item.countPrefix}{item.count}</CountBadge>}
         </button>
       ))}
     </div>

@@ -24,6 +24,7 @@ const RequestCard = ({
     specialities,
     cities,
     responsesCount,
+    newResponsesCount,
     responsesState = 'loading',
     onOpenResponses,
     onClose,
@@ -54,11 +55,17 @@ const RequestCard = ({
             </div>
 
             <div className="requestsList__cardFooter">
+                {isDraft && (
+                    <Button as={Link} to={`${requestPath}?edit=1`} variant="ghost" className="requestsList__responsesButton">
+                        <Icon name="edit" source="product" size={16} />
+                        Редактировать
+                    </Button>
+                )}
                 {!isDraft && (hasResponses ? (
                     <Button variant="ghost" className="requestsList__responsesButton" onClick={() => onOpenResponses(request)}>
                         <Icon name="request-inbox" source="product" />
-                        Смотреть отклики
-                        <CountBadge>{responsesCount}</CountBadge>
+                        <span>Смотреть отклики ({responsesCount})</span>
+                        {newResponsesCount > 0 && <CountBadge>+{newResponsesCount}</CountBadge>}
                     </Button>
                 ) : (
                     <span className="requestsList__responseMessage">{responsesMessages[responsesState]}</span>

@@ -148,16 +148,20 @@ export function Choice({ children, type = 'checkbox', switchStyle = false, ...pr
   );
 }
 
-export function RadioFields({ label, name, options, value, onChange }) {
+export function RadioFields({ id, label, name, options, value, onChange, required, error }) {
+  const generatedId = useId();
+  const groupId = id ?? generatedId;
+  const errorId = error ? `${groupId}-error` : undefined;
   return (
-    <fieldset className="ds-radio-fields">
-      <legend>{label}</legend>
+    <fieldset className="ds-radio-fields" aria-invalid={error ? true : undefined} aria-describedby={errorId}>
+      <legend>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</legend>
       <div className="ds-radio-fields-options">
-        {options.map(([option, text]) => (
-          <Choice key={option} type="radio" name={name} value={option} checked={value === option}
+        {options.map(([option, text], index) => (
+          <Choice key={option} id={index === 0 ? groupId : undefined} type="radio" name={name} value={option} checked={value === option} required={required}
             onChange={() => onChange(option)}>{text}</Choice>
         ))}
       </div>
+      {error && <p id={errorId} className="ds-field-error"><Icon name="warning" size={16} />{error}</p>}
     </fieldset>
   );
 }

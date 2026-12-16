@@ -74,6 +74,11 @@
 
 .ds-header-example, .ds-product-header-container { container-type: inline-size; }
 
+.ds-product-header-container {
+  color: var(--ds-text-primary);
+  font: var(--ds-font-body);
+}
+
 .ds-product-header-container .ds-product-header { border-bottom: 1px solid var(--ds-border-subtle); border-radius: 0; }
 .ds-product-header-container :is(button, summary):focus-visible {
   outline: 2px solid var(--ds-focus);

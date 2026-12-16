@@ -3,9 +3,10 @@ import { COOPERATION_FORMAT, ENGAGEMENT, WEEKLY_LOAD, namesById } from '../../pa
 import { listCatalogCities } from '../../services/recruitmentApi.js';
 import { getAllSkills, getAllSpecialities } from '../../services/studentApi.js';
 import { emptyRequestForm, getRecruitmentFormErrors } from '../../utils/recruitmentForm.js';
-import { Button, Card, Choice, Field, RadioFields, Stepper, Tag, TagSearch } from '../../../design-system/components.jsx';
+import { Button, Choice, Field, RadioFields, Stepper, Tag, TagSearch } from '../../../design-system/components.jsx';
 import '../../../design-system/tokens.css';
-import { Icon } from '../../../design-system/icons/index.jsx';
+import RequestSummary from './requests/RequestSummary.jsx';
+import { PAPERWORK_CHOICES } from './requests/requestUtils.js';
 import './requestWizard.css';
 
 const STEPS = [
@@ -25,7 +26,7 @@ const STEPS = [
         label: 'Условия',
         title: 'Условия работы',
         description: 'Опишите формат работы, нагрузку и оплату.',
-        fields: ['salary', 'workConditions'],
+        fields: ['salary', 'paperwork', 'workConditions'],
     },
     {
         label: 'Публикация',
@@ -35,7 +36,6 @@ const STEPS = [
     },
 ];
 
-const PAPERWORK_CHOICES = { SELF_EMPLOYED: 'Самозанятость / ИП', LABOR_CODE: 'Трудовой договор', OTHER: 'Другое' };
 const INITIAL_OPTIONS = 5;
 const ANY_SPECIALITY = 'Любая специальность';
 
@@ -50,7 +50,6 @@ function tomorrowAtTen() {
 function includesAll(ids, items) {
     return items.length > 0 && items.every(({ id }) => ids.includes(id));
 }
-const SALARY_FORMAT = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 const loadSkills = () => getAllSkills({ throwOnError: true });
 
 function useCatalog(load) {
@@ -167,78 +166,6 @@ function CatalogPicker({ id, label, required, placeholder, catalog, selected, er
     );
 }
 
-function selectionLabel(ids, catalogue, anyLabel) {
-    if (includesAll(ids, catalogue)) return anyLabel;
-    return namesById(ids, catalogue);
-}
-
-function Review({ form, catalogues, onEdit }) {
-    const title = form.title.trim()
-        ? form.title.trim() : selectionLabel(form.specialityIds, catalogues.specialityIds.items, ANY_SPECIALITY);
-    const salary = form.paid && form.salary ? `${SALARY_FORMAT.format(Number(form.salary))}/мес` : '';
-    const facts = [
-        ['Формат', COOPERATION_FORMAT[form.cooperationFormat]],
-        ['Город', selectionLabel(form.cityIds, catalogues.cityIds.items, 'Любой город')],
-        ['Мест для студентов', form.studentCount],
-    ];
-    const conditions = [
-        ['Нагрузка', WEEKLY_LOAD[form.weeklyLoad]],
-        ['Занятость', ENGAGEMENT[form.engagement]],
-        ['Оформление сотрудничества', PAPERWORK_CHOICES[form.paperwork]],
-    ].filter(([, value]) => value);
-    const skills = form.skillIds.length ? namesById(form.skillIds, catalogues.skillIds.items) : '';
-    const sections = [
-        { title: 'Задачи и требования', editLabel: 'Задачи', step: 1, content: [
-            ['Задачи', form.tasks], ['Требования', form.qualificationRequirements],
-            ['Навыки', skills], ['Дополнительная информация', form.extraInfo],
-        ] },
-        { title: 'Условия работы', editLabel: 'Условия', step: 2, content: [
-            ['Условия', form.workConditions], ['Сроки работы', form.scheduleNote],
-        ] },
-    ];
-
-    function editButton(step, label) {
-        return (
-            <Button variant="ghost" onClick={() => onEdit(step)} aria-label={`Изменить раздел «${label}»`}>
-                <Icon name="edit" source="product" size={16} />Изменить
-            </Button>
-        );
-    }
-
-    return (
-        <Card className="requestWizard__vacancy">
-            <header className="requestWizard__vacancySection">
-                <div className="requestWizard__vacancyHeading">
-                    <h3>{title}</h3>
-                    {editButton(0, 'Кого ищем')}
-                </div>
-                {salary && <p className="requestWizard__vacancySalary">{salary}</p>}
-                <dl className="requestWizard__vacancyFacts">
-                    {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-                </dl>
-            </header>
-            {sections.map(({ title: heading, editLabel, step, content }) => (
-                <section key={heading} className="requestWizard__vacancySection">
-                    <div className="requestWizard__vacancyHeading">
-                        <h4>{heading}</h4>
-                        {editButton(step, editLabel)}
-                    </div>
-                    {step === 2 && conditions.length > 0 && (
-                        <dl className="requestWizard__vacancyFacts">
-                            {conditions.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-                        </dl>
-                    )}
-                    <dl className="requestWizard__vacancyDetails">
-                        {content.filter(([, value]) => value.trim()).map(([label, value]) => (
-                            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                        ))}
-                    </dl>
-                </section>
-            ))}
-        </Card>
-    );
-}
-
 export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm, initialStep = 0, mode = 'create' }) {
     const editing = mode !== 'create';
     const editingPublished = mode === 'edit-request';
@@ -262,6 +189,9 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
     const isFinal = step === STEPS.length - 1;
     const effectiveForm = { ...form, publishedFrom: publicationMode === 'now' ? '' : form.publishedFrom };
     const errors = getRecruitmentFormErrors(effectiveForm);
+    if (!Object.hasOwn(PAPERWORK_CHOICES, form.paperwork)) {
+        errors.paperwork = 'Выберите оформление сотрудничества';
+    }
     const titleRequired = includesAll(form.specialityIds, specialities.items);
     const suggestedTitle = titleRequired ? '' : namesById(form.specialityIds, specialities.items).replace(/^—$/, '');
     if (!editingPublished && !Object.hasOwn(COOPERATION_FORMAT, form.cooperationFormat)) {
@@ -286,9 +216,8 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
         if (!target) return;
         target.focus({ preventScroll: true });
         const { top, bottom } = target.getBoundingClientRect();
-        const header = document.querySelector('.requestsPage--wizard .studentCreatorHeader');
         const footer = document.querySelector('.requestWizard__footer');
-        if (top < (header?.clientHeight ?? 0) + 10 || bottom > window.innerHeight - (footer?.clientHeight ?? 0) - 12) {
+        if (top < 10 || bottom > window.innerHeight - (footer?.clientHeight ?? 0) - 12) {
             target.scrollIntoView({ block: 'start' });
         }
     }, [focusTarget]);
@@ -429,12 +358,6 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                     ? 'Укажите название для заявки с любой специальностью.'
                                     : 'Необязательно. По умолчанию — выбранные специальности через запятую.',
                             })}
-                            {editing && (
-                                <div className="requestWizard__row">
-                                    {field('companyName', 'Название компании', { maxLength: 255 })}
-                                    {field('readyToRequestStudents', 'Готовы запросить студентов', { options: { yes: 'Да', no: 'Нет' } })}
-                                </div>
-                            )}
                         </>
                     )}
                     {step === 1 && (
@@ -461,7 +384,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                 <div className="requestWizard__salary" data-inactive={!form.paid || undefined}>
                                     {field('salary', 'Зарплата, ₽/мес', {
                                         inputMode: 'numeric', autoComplete: 'off', placeholder: '20 000',
-                                        hint: 'Укажите сумму в рублях. Если она обсуждается, оставьте поле пустым.',
+                                        help: 'Укажите сумму в рублях. Если она обсуждается, оставьте поле пустым.',
                                         onFocus: () => { if (!form.paid) setField('paid', true); },
                                     })}
                                 </div>
@@ -470,7 +393,8 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                 options={[['', 'Не выбрано'], ...Object.entries(WEEKLY_LOAD)]}
                                 onChange={(value) => setField('weeklyLoad', value)} />
                             {editing && field('engagement', 'Занятость', { options: ENGAGEMENT })}
-                            <RadioFields label="Оформление сотрудничества" name="paperwork" value={form.paperwork}
+                            <RadioFields id={fieldId('paperwork')} label="Оформление сотрудничества" name="paperwork" value={form.paperwork}
+                                required error={errorFor('paperwork')}
                                 options={Object.entries(PAPERWORK_CHOICES)}
                                 onChange={(value) => setField('paperwork', value)} />
                             <div className="requestWizard__row">
@@ -531,7 +455,8 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                     )}
                                 </div>
                             </div>
-                            <Review form={form} catalogues={catalogues} onEdit={goTo} />
+                            <RequestSummary form={form} specialities={specialities.items}
+                                cities={cities.items} skills={skills.items} onEdit={goTo} />
                         </>
                     )}
                 </fieldset>

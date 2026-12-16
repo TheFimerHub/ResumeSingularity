@@ -12,7 +12,7 @@
     gap: var(--ds-space-xl);
     width: min(1200px, calc(100% - 48px));
     margin-inline: auto;
-    padding-block: 40px 64px;
+    padding-block: 40px calc(100px + env(safe-area-inset-bottom));
 }
 
 .requestsList__heading {
@@ -24,6 +24,16 @@
 }
 
 .requestsList__heading h1 { font: var(--ds-font-title); }
+
+.requestsList__createFloating {
+    position: fixed;
+    z-index: 2;
+    inset-inline-end: max(var(--ds-space-xl), calc((100vw - 1200px) / 2), env(safe-area-inset-right));
+    inset-block-end: calc(var(--ds-space-xl) + env(safe-area-inset-bottom));
+    box-shadow: 0 6px 20px var(--ds-glass-shadow);
+}
+
+.requestsList__createFloating > svg { flex: none; }
 
 .requestsList__panel:not([hidden]) {
     display: grid;
@@ -260,13 +270,12 @@
 }
 
 @media (max-width: 700px) {
-    .requestsList__main { width: calc(100% - 32px); padding-block: var(--ds-space-xl) 48px; }
+    .requestsList__main { width: calc(100% - 32px); padding-block-start: var(--ds-space-xl); }
     .requestsList__grid { grid-template-columns: minmax(0, 1fr); }
     .requestsList__card { padding: var(--ds-space-lg) var(--ds-space-lg) var(--ds-space-md); }
 }
 
 @media (max-width: 440px) {
-    .requestsList__heading .ds-button,
     .requestsList__toolbar .ds-field { width: 100%; }
     .requestsList__responseRow {
         grid-template-columns: minmax(0, 1fr) minmax(0, auto);

@@ -6,6 +6,8 @@ import {
     namesById,
 } from '../../../pages/catalogFormat.js';
 
+export const PAPERWORK_CHOICES = { SELF_EMPLOYED: 'Самозанятость / ИП', LABOR_CODE: 'Трудовой договор', OTHER: 'Другое' };
+
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 export const REQUEST_STATUS_META = {

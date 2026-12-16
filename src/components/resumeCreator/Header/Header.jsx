@@ -57,7 +57,8 @@ const Header = ({
     const isAuthed = status === 'authenticated';
     const userId = me?.id;
     const isRecruiter = role === 'RECRUITER';
-    const routeActiveId = navIdFromLocation(location.pathname, location.hash);
+    const viewingStudent = isRecruiter && designSystem && location.pathname.startsWith('/profile/');
+    const routeActiveId = viewingStudent ? 'students' : navIdFromLocation(location.pathname, location.hash);
 
     const [loadedAvatarSrc, setLoadedAvatarSrc] = useState(null);
     const [avatarExpanded, setAvatarExpanded] = useState(false);
@@ -322,7 +323,7 @@ const Header = ({
     if (designSystem && isRecruiter) {
         const name = [profileUser.firstName, profileUser.lastName].filter(Boolean).join(' ');
         return (
-            <div className="ds-product-header-container">
+            <div className="ds-product-header-container" data-ds-theme data-role="employer">
                 <ProductHeader
                     account={{
                         name: name || 'Профиль',

@@ -222,10 +222,6 @@ const RecruiterRequestsPage = () => {
         responsesPanel.current?.focus();
     }, [tab]);
 
-    const newResponseCount = responses.filter((response) => (
-        response.status === 'PENDING' && response.request?.status === 'OPEN'
-    )).length;
-
     const responseCounts = useMemo(() => {
         const counts = {};
         responses.forEach((response) => {
@@ -242,6 +238,7 @@ const RecruiterRequestsPage = () => {
                 needed: Number(request.studentCount) || 0,
                 total: 0,
                 accepted: 0,
+                pendingOpen: 0,
             };
         });
         responses.forEach((response) => {
@@ -249,6 +246,7 @@ const RecruiterRequestsPage = () => {
             if (!item) return;
             item.total += 1;
             if (response.status === 'ACCEPTED') item.accepted += 1;
+            if (response.status === 'PENDING' && response.request?.status === 'OPEN') item.pendingOpen += 1;
         });
         return stats;
     }, [requests, responses]);
@@ -392,12 +390,10 @@ const RecruiterRequestsPage = () => {
     }
 
     const inbox = <Icon name="request-inbox" source="product" size={24} />;
-    const createButton = (
-        <Button as={Link} to="/recruitment-requests/new">
-            <Icon name="plus" />
-            Создать заявку
-        </Button>
-    );
+    const newResponseCount = Object.values(requestStats).reduce((sum, stats) => sum + stats.pendingOpen, 0);
+    const responsesCountLabel = loading || loadError
+        ? 'Все отклики'
+        : `Все отклики (${truncatedResponses || responseErrorCount > 0 ? '≥ ' : ''}${responses.length})`;
 
     return (
         <div className="requestsList ds" data-role="employer">
@@ -405,7 +401,6 @@ const RecruiterRequestsPage = () => {
             <main className="requestsList__main">
                 <header className="requestsList__heading">
                     <h1>Мои заявки</h1>
-                    {createButton}
                 </header>
 
                 <ListTabs
@@ -415,7 +410,7 @@ const RecruiterRequestsPage = () => {
                     onChange={handleTabChange}
                     items={[
                         { id: 'requests', label: 'Заявки' },
-                        { id: 'responses', label: 'Все отклики', icon: inbox, count: newResponseCount },
+                        { id: 'responses', label: responsesCountLabel, icon: inbox, count: newResponseCount, countPrefix: '+' },
                     ]}
                 />
 
@@ -453,6 +448,7 @@ const RecruiterRequestsPage = () => {
                                             specialities={specialities}
                                             cities={cities}
                                             responsesCount={responseCounts[String(request.id)] || 0}
+                                            newResponsesCount={requestStats[String(request.id)]?.pendingOpen}
                                             responsesState={responseStates[String(request.id)]}
                                             onOpenResponses={handleOpenResponses}
                                             onClose={handleClose}
@@ -465,7 +461,6 @@ const RecruiterRequestsPage = () => {
                                     title="У вас пока нет заявок"
                                     description="Опубликуйте заявку, чтобы студенты могли откликнуться."
                                     icon={inbox}
-                                    action={createButton}
                                 />
                             ) : (
                                 <EmptyState
@@ -542,6 +537,10 @@ const RecruiterRequestsPage = () => {
                     )}
                 </div>
             </main>
+            <Button as={Link} to="/recruitment-requests/new" className="requestsList__createFloating">
+                <Icon name="plus" />
+                Создать заявку
+            </Button>
             <Toast notification={notification} onDismiss={dismissToast} />
         </div>
     );

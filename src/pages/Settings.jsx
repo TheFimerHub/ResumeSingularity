@@ -170,7 +170,7 @@ const SettingsPage = () => {
 
     return (
         <div className={isRecruiterProfile ? 'partnerAccountShell' : undefined}>
-            <Header />
+            <Header designSystem />
             <main className={`accountPage${showProfileShell ? ' accountPage--profile' : ''}${isRecruiterProfile ? ' accountPage--partner' : ''}`}>
                 <div className={`accountPage__inner${showProfileShell ? ' accountPage__inner--wide' : ''}`}>
                     {loading ? (

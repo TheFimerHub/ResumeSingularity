@@ -134,6 +134,7 @@
   color: var(--ds-text-secondary); pointer-events: none;
 }
 .ds-prefix + :is(input, select, textarea) { padding-inline-start: var(--ds-space-2xl); }
+.ds-control[data-variant="toolbar"] .ds-prefix + select { padding-inline-start: calc(var(--ds-space-2xl) + var(--ds-space-sm)); }
 .ds-field-note { color: var(--ds-text-secondary); font-size: 12px; line-height: 16px; }
 .ds-field[data-disabled] .ds-field-note { color: var(--ds-text-disabled); }
 .ds-field-error { display: flex; gap: var(--ds-space-xs); align-items: start; color: var(--ds-error-text); }

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
-import { requestDisplayStatus, requestTitle } from '../components/recruitment/requests/requestUtils.js';
+import { requestStatusMeta, responseStatusMeta } from '../components/recruitment/requests/requestUtils.js';
+import { Button, Card, Status } from '../../design-system/components.jsx';
+import { EmptyState } from '../../design-system/list-patterns.jsx';
+import { Icon } from '../../design-system/icons/index.jsx';
+import RequestSummary from '../components/recruitment/requests/RequestSummary.jsx';
+import ResponsesList from '../components/recruitment/requests/ResponsesList.jsx';
 import RecruitmentRequestWizard from '../components/recruitment/RecruitmentRequestWizard.jsx';
 import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
 import { useSession } from '../components/auth/sessionContext.js';
@@ -19,12 +24,7 @@ import {
     updateRecruitmentRequest,
 } from '../services/recruitmentApi.js';
 import {
-    COOPERATION_FORMAT,
-    ENGAGEMENT,
-    PAPERWORK,
     REQUEST_STATUS,
-    RESPONSE_STATUS,
-    WEEKLY_LOAD,
     belongsToUser,
     draftPayloadFromForm,
     formFromRequest,
@@ -35,7 +35,8 @@ import {
 } from './catalogFormat.js';
 import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 import { resolveOwnResponse } from '../utils/release109Logic.js';
-import './catalog.css';
+import '../components/recruitment/requests/requestsList.css';
+import './recruitmentRequestDetail.css';
 import './requestsPage.css';
 
 const readyLabel = (value) => {
@@ -366,7 +367,7 @@ const RecruitmentRequestPage = () => {
     }
 
     async function handleDecision(response, accept) {
-        if (!canManage || !open || response?.status !== 'PENDING' || (accept && !hasPlaces)) return;
+        if (busyId != null || !canManage || !open || response?.status !== 'PENDING' || (accept && !hasPlaces)) return;
         setBusyId(response.id);
         setNotice('');
         setError('');
@@ -410,7 +411,7 @@ const RecruitmentRequestPage = () => {
     if (canEdit && !loading && String(request?.id) === id && (editMode === '1' || editMode === 'publish')) {
         return (
             <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
-                <Header />
+                <Header designSystem />
                 <main className="requestsPage__main requestWizardPage">
                     <button type="button" className="requestsPage__back requestWizardPage__backButton"
                         onClick={cancelEditing} disabled={saving}>
@@ -424,266 +425,103 @@ const RecruitmentRequestPage = () => {
         );
     }
 
+    const status = requestStatusMeta(request?.status);
+    const responseStatus = ownResponse && responseStatusMeta(ownResponse.status);
+    const publication = !request?.publishedFrom && !request?.publishedTo
+        ? 'Бессрочно'
+        : [request.publishedFrom && `с ${formatWhen(request.publishedFrom)}`,
+            request.publishedTo && `до ${formatWhen(request.publishedTo)}`].filter(Boolean).join(' ');
+    const detailFacts = [
+        ['Специальности', namesById(request?.specialityIds, specialities)],
+        ['Публикация', publication],
+        ['Готовы запросить студентов', readyLabel(request?.readyToRequestStudents)],
+    ];
+    if (responsesLoaded) detailFacts.push(['Принято откликов', accepted]);
+
+    const actions = canEdit && (
+        <div className="requestDetail__actions">
+            <Button variant="ghost" disabled={saving || loading} onClick={() => openEditor()}>
+                <Icon name="edit" source="product" size={16} />Редактировать
+            </Button>
+            {draft && <Button disabled={saving || loading} onClick={() => openEditor('publish')}>Опубликовать</Button>}
+            {open && <Button variant="secondary" disabled={saving || loading} onClick={handleClose}>Закрыть</Button>}
+        </div>
+    );
+
     return (
-        <div className="catalog">
-            <Header />
-            <main className="catalog__main">
-                <p><Link className="catalog__back" to="/recruitment-requests">К заявкам</Link></p>
+        <div className="requestsList requestDetail ds" data-role={isRecruiter ? 'employer' : 'student'}>
+            <Header designSystem />
+            <main className="requestDetail__main">
+                <Button as={Link} to="/recruitment-requests" className="requestDetail__back" variant="ghost">
+                    <BackArrowIcon />К заявкам
+                </Button>
 
-                {error ? <p className="catalog__error" role="alert">{error}</p> : null}
-                {error ? (
-                    <div className="catalog__empty">
-                        <button type="button" className="catalog__btn catalog__btn--ghost" onClick={load}>Повторить</button>
-                    </div>
-                ) : null}
-                {notice ? <p className="catalog__ok" role="status">{notice}</p> : null}
-                {loading ? <p className="catalog__note" role="status">Загрузка заявки…</p> : null}
+                {error && (
+                    <Card className="requestDetail__feedback">
+                        <p className="requestDetail__error" role="alert">{error}</p>
+                        <Button variant="outline" onClick={load}>Повторить</Button>
+                    </Card>
+                )}
+                {notice && <p className="requestDetail__notice" role="status">{notice}</p>}
+                {loading && <p className="requestsList__muted" role="status">Загрузка заявки…</p>}
 
-                {request ? (
-                    <article className="catalog__article">
-                        <header className="catalog__head">
-                            <div className="catalog__headText">
-                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, isRecruiter ? requestDisplayStatus(request.status) : request.status)}</p>
-                                <h1 className="catalog__title">{requestTitle(request, specialities)}</h1>
-                                <p className="catalog__lead">
-                                    Нужно {needed} · принято {accepted} · формат: {labelOf(COOPERATION_FORMAT, request.cooperationFormat)}
-                                </p>
-                            </div>
-                            {canEdit ? (
-                                <div className="catalog__actions">
-                                    <button type="button" className="catalog__btn catalog__btn--ghost"
-                                        disabled={saving || loading} onClick={() => openEditor()}>
-                                        Редактировать
-                                    </button>
-                                    {draft ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn"
-                                            disabled={saving || loading}
-                                            onClick={() => openEditor('publish')}
-                                        >
-                                            Опубликовать
-                                        </button>
-                                    ) : null}
-                                    {open ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn catalog__btn--ghost"
-                                            disabled={saving}
-                                            onClick={handleClose}
-                                        >
-                                            Закрыть
-                                        </button>
-                                    ) : null}
-                                </div>
-                            ) : null}
-                        </header>
+                {request && (
+                    <>
+                        <RequestSummary form={{ ...formFromRequest(request), studentCount: needed }}
+                            titleAs="h1" specialities={specialities} cities={cities} skills={skills}
+                            extraFacts={detailFacts} actions={actions}
+                            status={<Status tone={status.tone} icon={status.icon}>
+                                {isRecruiter ? status.label : labelOf(REQUEST_STATUS, request.status)}
+                            </Status>} />
 
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Условия и требования</h2>
-                            <dl className="catalog__facts">
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Формат сотрудничества</dt>
-                                    <dd className="catalog__factValue">{labelOf(COOPERATION_FORMAT, request.cooperationFormat)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Нужно студентов</dt>
-                                    <dd className="catalog__factValue">{needed || '—'}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Принято откликов</dt>
-                                    <dd className="catalog__factValue">{accepted}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Готовы запросить студентов</dt>
-                                    <dd className="catalog__factValue">{readyLabel(request.readyToRequestStudents)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Публикация</dt>
-                                    <dd className="catalog__factValue">
-                                        {formatWhen(request.publishedFrom)} — {formatWhen(request.publishedTo)}
-                                    </dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Города</dt>
-                                    <dd className="catalog__factValue">{namesById(request.cityIds, cities)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Специальности</dt>
-                                    <dd className="catalog__factValue">{namesById(request.specialityIds, specialities)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Навыки</dt>
-                                    <dd className="catalog__factValue">{namesById(request.skillIds, skills)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Оплата</dt>
-                                    <dd className="catalog__factValue">
-                                        {request.paid === true ? 'Оплачивается' : 'Не оплачивается'}
-                                    </dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Зарплата</dt>
-                                    <dd className="catalog__factValue">
-                                        {request.paid === true && request.salary != null
-                                            ? `${request.salary} ₽`
-                                            : '—'}
-                                    </dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Оформление</dt>
-                                    <dd className="catalog__factValue">{labelOf(PAPERWORK, request.paperwork)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Занятость</dt>
-                                    <dd className="catalog__factValue">{labelOf(ENGAGEMENT, request.engagement)}</dd>
-                                </div>
-                                <div className="catalog__fact">
-                                    <dt className="catalog__factLabel">Нагрузка в неделю</dt>
-                                    <dd className="catalog__factValue">{labelOf(WEEKLY_LOAD, request.weeklyLoad)}</dd>
-                                </div>
-                            </dl>
-                        </section>
-
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Задачи</h2>
-                            <p className="catalog__blockText">{request.tasks || '—'}</p>
-                        </section>
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Требования к квалификации</h2>
-                            <p className="catalog__blockText">{request.qualificationRequirements || '—'}</p>
-                        </section>
-                        <section className="catalog__block">
-                            <h2 className="catalog__blockTitle">Условия работы</h2>
-                            <p className="catalog__blockText">{request.workConditions || '—'}</p>
-                        </section>
-                        {request.scheduleNote ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Сроки работы</h2>
-                                <p className="catalog__blockText">{request.scheduleNote}</p>
-                            </section>
-                        ) : null}
-                        {request.extraInfo ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Прочая информация</h2>
-                                <p className="catalog__blockText">{request.extraInfo}</p>
-                            </section>
-                        ) : null}
-
-                        {isStudent ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Мой отклик</h2>
+                        {isStudent && (
+                            <Card className="requestDetail__support">
+                                <h2>Мой отклик</h2>
                                 {!cardReady ? (
-                                    <p className="catalog__meta">Загрузка отклика…</p>
+                                    <p className="requestsList__muted" role="status">Загрузка отклика…</p>
                                 ) : !responsesLoaded ? (
-                                    <>
-                                        <p className="catalog__error" role="alert">
-                                            Не удалось проверить, отправлен ли отклик. Повторите загрузку.
-                                        </p>
-                                        <div className="catalog__formActions">
-                                            <button
-                                                type="button"
-                                                className="catalog__btn catalog__btn--ghost"
-                                                onClick={load}
-                                            >
-                                                Повторить
-                                            </button>
-                                        </div>
-                                    </>
+                                    <div className="requestDetail__feedback">
+                                        <p className="requestDetail__error" role="alert">Не удалось проверить, отправлен ли отклик.</p>
+                                        <Button variant="outline" onClick={load}>Повторить</Button>
+                                    </div>
                                 ) : !cardId ? (
-                                    <p className="catalog__meta">
-                                        Не удалось определить карточку студента. Обновите страницу.
-                                    </p>
-                                ) : ownResponse ? (
-                                    <p>
-                                        <span className={`catalog__status catalog__status--${ownResponse.status || 'PENDING'}`}>
-                                            {labelOf(RESPONSE_STATUS, ownResponse.status)}
-                                        </span>
-                                    </p>
+                                    <p className="requestsList__muted">Не удалось определить карточку студента. Обновите страницу.</p>
+                                ) : responseStatus ? (
+                                    <div className="requestDetail__responseStatus"><Status tone={responseStatus.tone}>{responseStatus.label}</Status></div>
                                 ) : (
-                                    <>
-                                        <p className="catalog__meta">
+                                    <div className="requestDetail__feedback">
+                                        <p className="requestsList__muted">
                                             {open ? 'Откликнитесь, если заявка вам подходит.' : 'Заявка недоступна для отклика.'}
                                         </p>
-                                        <div className="catalog__formActions">
-                                            <button
-                                                type="button"
-                                                className="catalog__btn"
-                                                disabled={saving || !open}
-                                                onClick={handleRespond}
-                                            >
-                                                {saving ? 'Отправка…' : 'Откликнуться'}
-                                            </button>
-                                        </div>
-                                    </>
+                                        <Button busy={saving} disabled={!open || loading} onClick={handleRespond}>
+                                            {saving ? 'Отправка…' : 'Откликнуться'}
+                                        </Button>
+                                    </div>
                                 )}
-                            </section>
-                        ) : null}
+                            </Card>
+                        )}
 
-                        {canManage ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Отклики · принято {accepted} из {needed || '—'}</h2>
-                                {!open ? <p className="catalog__note">Заявка закрыта — новые решения недоступны.</p> : null}
-                                {hasPlaces ? null : <p className="catalog__note">Все места заняты.</p>}
-                                {responsesError ? <p className="catalog__error" role="alert">{responsesError}</p> : null}
-                                {responses.length === 0 && !responsesError ? (
-                                    <p className="catalog__meta">Откликов нет.</p>
-                                ) : (
-                                    <ul className="catalog__responses">
-                                        {responses.map((row) => {
-                                            const name = [row?.firstName, row?.lastName]
-                                                .filter(Boolean)
-                                                .join(' ')
-                                                .trim() || 'Студент';
-                                            const pending = row?.status === 'PENDING';
-                                            const acceptDisabled = busyId === row?.id || !open || !pending || !hasPlaces;
-                                            const rejectDisabled = busyId === row?.id || !open || !pending;
-                                            return (
-                                                <li key={row?.id || name} className="catalog__response">
-                                                    <div>
-                                                        {row?.studentId ? (
-                                                            <Link
-                                                                className="catalog__responseName"
-                                                                to={`/profile/${encodeURIComponent(String(row.studentId))}`}
-                                                            >
-                                                                {name}
-                                                            </Link>
-                                                        ) : (
-                                                            <p className="catalog__personName">{name}</p>
-                                                        )}
-                                                        <p className="catalog__meta">{row?.speciality || '—'}</p>
-                                                    </div>
-                                                    <span className={`catalog__status catalog__status--${row?.status || 'PENDING'}`}>
-                                                        {labelOf(RESPONSE_STATUS, row?.status)}
-                                                    </span>
-                                                    <div className="catalog__actions">
-                                                        <button
-                                                            type="button"
-                                                            className="catalog__btn"
-                                                            disabled={acceptDisabled}
-                                                            title={!hasPlaces ? 'Все места заняты' : undefined}
-                                                            onClick={() => handleDecision(row, true)}
-                                                        >
-                                                            Принять
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className="catalog__btn catalog__btn--quiet"
-                                                            disabled={rejectDisabled}
-                                                            onClick={() => handleDecision(row, false)}
-                                                        >
-                                                            Отказать
-                                                        </button>
-                                                    </div>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
+                        {canManage && (
+                            <Card className="requestDetail__support">
+                                <div className="requestDetail__sectionHeading">
+                                    <h2>Отклики</h2>
+                                    {responsesLoaded && <p>Принято {accepted} из {needed || '—'}</p>}
+                                </div>
+                                {!open && responses.length > 0 && <p>Решения по откликам недоступны.</p>}
+                                {open && !hasPlaces && <p>Все места заняты.</p>}
+                                {responsesError && <p className="requestDetail__error" role="alert">{responsesError}</p>}
+                                {responses.length > 0 ? (
+                                    <ResponsesList responses={responses.map((row) => ({ ...row, requestId: id, request }))}
+                                        requestStats={{ [id]: { needed, accepted, hasPlaces } }}
+                                        busyResponse={busyId == null ? null : { id: busyId, requestId: id }}
+                                        onDecision={handleDecision} showRequest={false} />
+                                ) : responsesLoaded && (
+                                    <EmptyState title="Откликов пока нет" icon={<Icon name="request-inbox" source="product" size={24} />} />
                                 )}
-                            </section>
-                        ) : null}
-                    </article>
-                ) : null}
+                            </Card>
+                        )}
+                    </>
+                )}
             </main>
         </div>
     );

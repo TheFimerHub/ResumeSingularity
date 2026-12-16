@@ -11,7 +11,7 @@ import {
     studentName,
 } from './requestUtils.js';
 
-function ResponseRow({ response, stats, busy, decisionPending, onDecision }) {
+function ResponseRow({ response, stats, busy, decisionPending, onDecision, showRequest }) {
     const name = studentName(response);
     const status = responseStatusMeta(response.status);
     const request = response.request;
@@ -19,7 +19,7 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision }) {
     const title = response.requestTitle || 'Заявка';
     const needed = Number(stats?.needed) || 0;
     const accepted = Number(stats?.accepted) || 0;
-    const hasPlaces = needed <= 0 || accepted < needed;
+    const hasPlaces = stats?.hasPlaces ?? (needed <= 0 || accepted < needed);
     const canDecide = response.status === 'PENDING' && request?.status === 'OPEN';
     const date = responseDateValue(response);
     const dateText = formatResponseDate(date);
@@ -39,14 +39,16 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision }) {
                 </div>
             </td>
 
-            <td role="cell" className="requestsList__responseRequest">
-                {request?.id != null ? (
-                    <Link className="requestsList__requestLink" to={`/recruitment-requests/${encodeURIComponent(String(request.id))}`}>
-                        {title}
-                    </Link>
-                ) : <span>{title}</span>}
-                <p className="requestsList__muted">{requestStatus.label}</p>
-            </td>
+            {showRequest && (
+                <td role="cell" className="requestsList__responseRequest">
+                    {request?.id != null ? (
+                        <Link className="requestsList__requestLink" to={`/recruitment-requests/${encodeURIComponent(String(request.id))}`}>
+                            {title}
+                        </Link>
+                    ) : <span>{title}</span>}
+                    <p className="requestsList__muted">{requestStatus.label}</p>
+                </td>
+            )}
 
             <td role="cell" className="requestsList__responseStatus">
                 <Status tone={status.tone}>{status.label}</Status>
@@ -84,12 +86,12 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision }) {
     );
 }
 
-const ResponsesList = ({ responses, requestStats, busyResponse, onDecision }) => (
-    <table className="requestsList__responseTable" role="table" aria-label="Отклики">
+const ResponsesList = ({ responses, requestStats, busyResponse, onDecision, showRequest = true }) => (
+    <table className="requestsList__responseTable" data-single-request={!showRequest || undefined} role="table" aria-label="Отклики">
         <thead className="requestsList__responseHead" role="rowgroup">
             <tr role="row">
                 <th scope="col" role="columnheader">Студент</th>
-                <th scope="col" role="columnheader">Заявка</th>
+                {showRequest && <th scope="col" role="columnheader">Заявка</th>}
                 <th scope="col" role="columnheader">Статус</th>
                 <th scope="col" role="columnheader">Дата отклика</th>
                 <th scope="col" role="columnheader">Действия</th>
@@ -100,7 +102,7 @@ const ResponsesList = ({ responses, requestStats, busyResponse, onDecision }) =>
                 <ResponseRow key={`${response.requestId}-${response.id ?? studentName(response)}`}
                     response={response} stats={requestStats[String(response.requestId)]}
                     busy={busyResponse?.id === response.id && busyResponse?.requestId === response.requestId}
-                    decisionPending={Boolean(busyResponse)} onDecision={onDecision} />
+                    decisionPending={Boolean(busyResponse)} onDecision={onDecision} showRequest={showRequest} />
             ))}
         </tbody>
     </table>

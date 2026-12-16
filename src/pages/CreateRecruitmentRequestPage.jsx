@@ -28,7 +28,7 @@ const CreateRecruitmentRequestPage = () => {
 
     return (
         <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
-            <Header />
+            <Header designSystem />
             <main className="requestsPage__main requestWizardPage">
                 <Link className="requestsPage__back" to="/recruitment-requests">
                     <BackArrowIcon />
