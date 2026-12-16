@@ -9,29 +9,29 @@ import {
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 export const REQUEST_STATUS_META = {
-    DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'draft' },
-    OPEN: { label: REQUEST_STATUS.OPEN, tone: 'open' },
-    CLOSED: { label: REQUEST_STATUS.CLOSED, tone: 'closed' },
-    ARCHIVED: { label: REQUEST_STATUS.ARCHIVED, tone: 'archived' },
+    DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'neutral' },
+    OPEN: { label: REQUEST_STATUS.OPEN, tone: 'success' },
+    CLOSED: { label: REQUEST_STATUS.CLOSED, tone: 'neutral', icon: 'close' },
+    ARCHIVED: { label: REQUEST_STATUS.ARCHIVED, tone: 'neutral', icon: null },
 };
 
 export const RESPONSE_STATUS_META = {
-    PENDING: { label: RESPONSE_STATUS.PENDING, tone: 'pending' },
-    ACCEPTED: { label: RESPONSE_STATUS.ACCEPTED, tone: 'accepted' },
-    REJECTED: { label: RESPONSE_STATUS.REJECTED, tone: 'rejected' },
+    PENDING: { label: RESPONSE_STATUS.PENDING, tone: 'warning' },
+    ACCEPTED: { label: RESPONSE_STATUS.ACCEPTED, tone: 'success' },
+    REJECTED: { label: RESPONSE_STATUS.REJECTED, tone: 'error' },
 };
 
 export const requestStatusMeta = (status) => (
     REQUEST_STATUS_META[status] || {
         label: labelOf(REQUEST_STATUS, status, 'Не указан'),
-        tone: 'closed',
+        tone: 'neutral',
     }
 );
 
 export const responseStatusMeta = (status) => (
     RESPONSE_STATUS_META[status] || {
         label: labelOf(RESPONSE_STATUS, status, 'Не указан'),
-        tone: 'pending',
+        tone: 'warning',
     }
 );
 

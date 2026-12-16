@@ -1,17 +1,20 @@
 import { useId, useRef } from 'react';
 import selectArrow from '../src/assets/icons/resume-select-arrow.svg';
 import { Icon } from './icons/index.jsx';
+import './tokens.css';
+import './components.css';
 
-export function Button({ children, variant = 'primary', busy = false, disabled, ...props }) {
+export function Button({ as: Element = 'button', children, variant = 'primary', className = '', busy = false, disabled, ...props }) {
+  const buttonProps = Element === 'button' ? { type: 'button', disabled: disabled || busy } : {};
   return (
-    <button type="button" className={`ds-button ds-button--${variant}`} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
+    <Element className={`ds-button ds-button--${variant} ${className}`} aria-busy={busy || undefined} {...buttonProps} {...props}>
       {busy && <span className="ds-spinner" aria-hidden="true" />}
       {children}
-    </button>
+    </Element>
   );
 }
 
-export function Field({ label, hint, error, prefix, options, disabled, readOnly, ...props }) {
+export function Field({ label, hideLabel = false, hint, error, prefix, options, disabled, readOnly, ...props }) {
   const id = useId();
   const locked = disabled || readOnly;
   const note = error || hint || (disabled ? 'Недоступно' : readOnly ? 'Только для чтения' : undefined);
@@ -22,7 +25,7 @@ export function Field({ label, hint, error, prefix, options, disabled, readOnly,
   };
   return (
     <div className="ds-field" data-disabled={disabled || undefined}>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? "ds-field-label--hidden" : undefined}>{label}</label>
       <div className="ds-control" data-locked={locked || undefined}>
         {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
         {options ? (
@@ -63,10 +66,10 @@ export function Tag({ children, selected, onClick, onRemove }) {
 
 const statusIcons = { neutral: 'draft', success: 'check', warning: 'clock', error: 'warning', info: 'info' };
 
-export function Status({ tone = 'neutral', children }) {
+export function Status({ tone = 'neutral', icon = statusIcons[tone], children }) {
   return (
     <span className={`ds-status ds-status--${tone}`}>
-      <Icon name={statusIcons[tone]} size={16} />{children}
+      {icon && <Icon name={icon} size={16} />}{children}
     </span>
   );
 }
@@ -105,8 +108,8 @@ export function Panel({ title, id, children }) {
   return <section className="ds-panel" id={id}><h3>{title}</h3>{children}</section>;
 }
 
-export function Card({ variant = 'standard', className = '', children }) {
-  return <article className={`ds-card ds-card--${variant} ${className}`}>{children}</article>;
+export function Card({ variant = 'standard', className = '', children, ...props }) {
+  return <article className={`ds-card ds-card--${variant} ${className}`} {...props}>{children}</article>;
 }
 
 export function Container({ variant = 'flat', children }) {

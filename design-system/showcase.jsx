@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Choice, Container, DialogExample, Field, Panel, Status, Stepper, Tag } from './components.jsx';
+import { ListPatternsDemo } from './list-patterns-demo.jsx';
 import { HeaderPatterns } from './header-pattern.jsx';
 import { StudentProfilePatterns } from './profile-patterns.jsx';
 import brandLogo from '../src/assets/logos/NewResumeLogo.svg';
@@ -10,7 +11,7 @@ import './showcase.css';
 
 const roles = { student: 'Студент', employer: 'Работодатель' };
 const groups = [
-  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
+  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['list-patterns', 'Вкладки и списки'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
 ];
 const formats = [['', 'Не выбрано'], ['internship', 'Стажировка'], ['practice', 'Летняя практика'], ['project', 'Проект на семестр']];
 const cities = [['', 'Выберите город'], ['cheboksary', 'Чебоксары'], ['kazan', 'Казань'], ['moscow', 'Москва']];
@@ -257,6 +258,7 @@ export default function App() {
           <FieldsDemo />
           <ChoicesDemo />
           <PatternsDemo />
+          <ListPatternsDemo />
           <HeaderPatterns />
           <StudentProfilePatterns />
           <IconsDemo />
