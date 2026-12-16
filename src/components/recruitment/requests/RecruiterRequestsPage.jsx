@@ -30,6 +30,11 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
 const MAX_REQUESTS_WITH_RESPONSES = 200;
 
+const REQUEST_SORT_OPTIONS = [
+    { id: 'newest', label: 'Сначала новые' },
+    { id: 'responses', label: 'По количеству откликов' },
+];
+
 const REQUEST_FILTERS = [
     { id: '', label: 'Все' },
     { id: 'OPEN', label: 'Открытые' },
@@ -244,22 +249,10 @@ const RecruiterRequestsPage = () => {
         return stats;
     }, [requests, responses]);
 
-    const hasUpdatedAt = useMemo(
-        () => requests.some((request) => request.updatedAt || request.lastModified || request.modifiedAt),
-        [requests],
-    );
-
     const hasResponseDates = useMemo(
         () => responses.some((response) => responseDateValue(response)),
         [responses],
     );
-
-    const requestSortOptions = useMemo(() => [
-        { id: 'newest', label: 'По дате публикации' },
-        { id: 'oldest', label: 'По дате публикации (старые)' },
-        { id: 'responses', label: 'По количеству откликов' },
-        ...(hasUpdatedAt ? [{ id: 'updated', label: 'По дате изменения' }] : []),
-    ], [hasUpdatedAt]);
 
     const responseSortOptions = useMemo(() => [
         { id: 'request', label: 'По заявке' },
@@ -273,12 +266,6 @@ const RecruiterRequestsPage = () => {
             : [...requests];
 
         const requestTime = (request) => {
-            if (sortValue === 'updated') {
-                const updated = parseDate(
-                    request.updatedAt || request.lastModified || request.modifiedAt,
-                );
-                if (updated) return updated.getTime();
-            }
             const published = parseDate(request.publishedFrom);
             if (published) return published.getTime();
             const id = Number(request.id);
@@ -290,8 +277,6 @@ const RecruiterRequestsPage = () => {
                 (responseCounts[String(second.id)] || 0)
                 - (responseCounts[String(first.id)] || 0)
             ));
-        } else if (sortValue === 'oldest') {
-            rows.sort((first, second) => requestTime(first) - requestTime(second));
         } else {
             rows.sort((first, second) => requestTime(second) - requestTime(first));
         }
@@ -451,7 +436,7 @@ const RecruiterRequestsPage = () => {
                                 onChange={setStatusFilter}
                                 ariaLabel="Фильтр заявок"
                                 sortValue={sortValue}
-                                sortOptions={requestSortOptions}
+                                sortOptions={REQUEST_SORT_OPTIONS}
                                 onSortChange={setSortValue}
                             />
 

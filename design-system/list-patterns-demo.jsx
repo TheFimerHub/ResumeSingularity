@@ -13,7 +13,7 @@ const filters = [
   { id: 'draft', label: 'Черновики' },
 ];
 const sortOptions = [
-  { id: 'date', label: 'По дате публикации' },
+  { id: 'date', label: 'Сначала новые' },
   { id: 'count', label: 'По количеству откликов' },
 ];
 
