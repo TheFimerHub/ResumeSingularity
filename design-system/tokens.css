@@ -24,6 +24,7 @@
   --ds-green-950: #263c30;
   --ds-amber-250: #ffd290;
   --ds-amber-950: #483724;
+  --ds-brand-gradient: linear-gradient(90deg, #e95a57, #e53bcf, #3e8eff);
   /* Цветовые роли */
   --ds-surface-page: var(--ds-neutral-950);
   --ds-surface-panel: var(--ds-neutral-850);
