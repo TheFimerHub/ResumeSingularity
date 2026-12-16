@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Choice, Container, DialogExample, Field, Panel, Status, Stepper, Tag } from './components.jsx';
+import { Button, Card, Choice, Container, DialogExample, Field, Panel, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
 import { HeaderPatterns } from './header-pattern.jsx';
 import { StudentProfilePatterns } from './profile-patterns.jsx';
 import brandLogo from '../src/assets/logos/NewResumeLogo.svg';
@@ -51,6 +51,7 @@ function ActionsDemo() {
     <>
       <div><Button onClick={() => setMessage('Основная кнопка нажата')}>Продолжить</Button><p>Основная</p></div>
       <div><Button variant="secondary" onClick={() => setMessage('Дополнительная кнопка нажата')}>Сохранить</Button><p>Дополнительная</p></div>
+      <div><Button variant="outline" onClick={() => setMessage('Черновик сохранён')}>Сохранить черновик</Button><p>Контурная</p></div>
       <div><Button variant="ghost" onClick={() => setMessage('Кнопка «Назад» нажата')}>Назад</Button><p>Текстовая</p></div>
     </>
   );
@@ -75,6 +76,7 @@ function ActionsDemo() {
 }
 
 function FieldsDemo() {
+  const [studentCount, setStudentCount] = useState('1');
   return (
     <Panel title="Поля ввода и списки" id="fields">
       <div className="ds-spec-grid ds-fields-grid">
@@ -85,6 +87,11 @@ function FieldsDemo() {
         <Field label="Только чтение" type="email" value="anna@example.com" readOnly />
         <Field label="Недоступно" hint="Откроется после подтверждения профиля" disabled />
         <Field label="Telegram" prefix="@" hint="Имя пользователя без @" />
+        <Field label="Задачи" rows={3} placeholder="Опишите задачи" required />
+        <Field label="Сколько студентов нужно" type="number" min={1} step={1} value={studentCount}
+          onChange={(event) => setStudentCount(event.target.value)} onStepValue={setStudentCount} />
+        <Field label="Название заявки" help="По умолчанию используются выбранные специальности." />
+        <Field label="Начало публикации" type="datetime-local" calendar />
       </div>
       <div className="ds-spec-group">
         <h4>Выпадающие списки</h4>
@@ -103,6 +110,7 @@ function ChoicesDemo() {
   const [tags, setTags] = useState(['Дизайн']);
   const [query, setQuery] = useState('');
   const [step, setStep] = useState(0);
+  const [contract, setContract] = useState('labor');
   return (
     <Panel title="Выбор и навигация" id="choices">
       <div className="ds-pairs">
@@ -122,10 +130,11 @@ function ChoicesDemo() {
           </div>
         </div>
         <div className="ds-stack">
-          <Field label="Специальности и навыки" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти навык" />
-          <div className="ds-actions">
+          <label htmlFor="showcase-tag-search">Навыки</label>
+          <TagSearch id="showcase-tag-search" value={query}
+            onChange={(event) => setQuery(event.target.value)} placeholder="Найти навык">
             {tags.map(name => <Tag key={name} onRemove={() => setTags(tags.filter(tag => tag !== name))}>{name}</Tag>)}
-          </div>
+          </TagSearch>
           <div className="ds-actions">
             {names.filter(name => !tags.includes(name) && name.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).map(name => (
               <Tag key={name} onClick={() => { setTags([...tags, name]); setQuery(''); }}>{name}</Tag>
@@ -133,6 +142,8 @@ function ChoicesDemo() {
           </div>
         </div>
       </div>
+      <RadioFields label="Оформление" name="contract-fields" value={contract} onChange={setContract}
+        options={[['labor', 'Трудовой договор'], ['self-employed', 'Самозанятость / ИП'], ['other', 'Другое']]} />
       <Stepper steps={steps} current={step} onChange={setStep} />
     </Panel>
   );

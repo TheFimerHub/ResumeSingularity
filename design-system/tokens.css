@@ -1,4 +1,11 @@
-.ds {
+@font-face {
+  font-family: Stratos;
+  src: url('/fonts/stratos skyeng/STRATOSSKYENG-SEMILIGHT.OTF') format('opentype');
+  font-weight: 350;
+  font-display: swap;
+}
+
+:is(.ds, [data-ds-theme]) {
   /* Палитра */
   --ds-neutral-950: #131313;
   --ds-neutral-900: #191a1b;
@@ -78,14 +85,14 @@
   --ds-font-heading: 400 20px/28px Stratos, Arial, sans-serif;
 }
 
-.ds[data-role], .ds [data-role] { --ds-focus: var(--ds-accent-solid); }
+:is(.ds, [data-ds-theme])[data-role], :is(.ds, [data-ds-theme]) [data-role] { --ds-focus: var(--ds-accent-solid); }
 
-.ds [data-role="student"], .ds[data-role="student"] {
+:is(.ds, [data-ds-theme]) [data-role="student"], :is(.ds, [data-ds-theme])[data-role="student"] {
   --ds-accent-solid: var(--ds-blue-400);
   --ds-accent-text: var(--ds-blue-200);
   --ds-accent-subtle: var(--ds-blue-950);
 }
-.ds [data-role="employer"], .ds[data-role="employer"] {
+:is(.ds, [data-ds-theme]) [data-role="employer"], :is(.ds, [data-ds-theme])[data-role="employer"] {
   --ds-accent-solid: var(--ds-pink-400);
   --ds-accent-text: var(--ds-pink-200);
   --ds-accent-subtle: var(--ds-pink-950);

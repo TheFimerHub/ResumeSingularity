@@ -23,6 +23,7 @@
 .ds-card.ds-card--resume {
   gap: var(--ds-space-lg);
   padding: clamp(28px, 4vw, 48px);
+  padding-inline: clamp(14px, 2vw, 24px);
   border: 1px solid color-mix(in srgb, var(--ds-border-control) 38%, transparent);
   border-radius: 32px;
   background: var(--ds-resume-surface);

@@ -1,44 +1,105 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import selectArrow from '../src/assets/icons/resume-select-arrow.svg';
 import { Icon } from './icons/index.jsx';
+import searchIcon from '../src/assets/icons/searchIcon.svg';
+import './components.css';
+import './tags.css';
+import './tag-search.css';
 
-export function Button({ children, variant = 'primary', busy = false, disabled, ...props }) {
+export function Button({ children, variant = 'primary', className = '', busy = false, disabled, ...props }) {
   return (
-    <button type="button" className={`ds-button ds-button--${variant}`} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
+    <button type="button" className={`ds-button ds-button--${variant} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
       {busy && <span className="ds-spinner" aria-hidden="true" />}
       {children}
     </button>
   );
 }
 
-export function Field({ label, hint, error, prefix, options, disabled, readOnly, ...props }) {
-  const id = useId();
+function FieldHelp({ id, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="ds-field-help"
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setOpen(true); }}
+      onPointerLeave={() => setOpen(false)}>
+      <button type="button" className="ds-field-help-button" aria-label="Подсказка к полю" aria-describedby={id}
+        onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}>
+        <Icon name="info" size={18} />
+      </button>
+      <span className="ds-field-tooltip" id={id} role="tooltip" hidden={!open}>{children}</span>
+    </span>
+  );
+}
+
+export function Field({ id, label, hint, help, error, prefix, options, disabled, readOnly, required, rows, onStepValue, calendar = false, ...props }) {
+  const generatedId = useId();
+  const inputRef = useRef(null);
+  const fieldId = id ?? generatedId;
   const locked = disabled || readOnly;
-  const note = error || hint || (disabled ? 'Недоступно' : readOnly ? 'Только для чтения' : undefined);
+  const hasCalendar = calendar && !locked && typeof HTMLInputElement !== 'undefined'
+    && typeof HTMLInputElement.prototype.showPicker === 'function';
+  const hasStepper = !options && !rows && props.type === 'number' && Boolean(onStepValue);
+  const note = hint || (disabled ? 'Недоступно' : readOnly ? 'Только для чтения' : undefined);
   const inputProps = {
-    id, disabled, 'aria-invalid': error ? true : undefined,
-    'aria-describedby': note ? `${id}-note` : undefined,
+    id: fieldId,
+    disabled,
+    required,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': [hint || (!error && note) ? `${fieldId}-note` : null, error ? `${fieldId}-error` : null, help ? `${fieldId}-help` : null].filter(Boolean).join(' ') || undefined,
     ...props,
   };
+  function stepNumber(direction) {
+    const input = inputRef.current;
+    const candidate = input.cloneNode();
+    candidate.value = input.value;
+    if (direction === 1) candidate.stepUp();
+    else candidate.stepDown();
+    if (candidate.value !== input.value) onStepValue(candidate.value);
+  }
+
   return (
     <div className="ds-field" data-disabled={disabled || undefined}>
-      <label htmlFor={id}>{label}</label>
-      <div className="ds-control" data-locked={locked || undefined}>
+      <div className="ds-field-heading">
+        <label htmlFor={fieldId}>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</label>
+        {help && <FieldHelp id={`${fieldId}-help`}>{help}</FieldHelp>}
+      </div>
+      <div className="ds-control" data-locked={locked || undefined} data-stepper={hasStepper || undefined} data-calendar={hasCalendar || undefined}>
         {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
         {options ? (
           <select {...inputProps}>
             {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
           </select>
-        ) : <input placeholder={disabled ? '—' : ' '} {...inputProps} readOnly={readOnly} />}
+        ) : rows ? (
+          <textarea placeholder=" " {...inputProps} rows={rows} readOnly={readOnly} />
+        ) : <input placeholder={disabled ? '—' : ' '} {...inputProps} ref={hasStepper || hasCalendar ? inputRef : undefined} readOnly={readOnly} />}
         {locked
           ? <Icon name={disabled ? 'lock' : 'eye'} className="ds-field-icon" size={18} />
           : options && <img className="ds-field-icon ds-select-arrow" src={selectArrow} alt="" />}
+        {hasCalendar && (
+          <button type="button" className="ds-calendar-trigger" aria-label={`Открыть календарь: ${label}`}
+            onClick={() => inputRef.current.showPicker()}>
+            <Icon name="calendar" source="product" size={16} />
+          </button>
+        )}
+        {hasStepper && !locked && (
+          <span className="ds-number-buttons">
+            <button type="button" aria-label={`Увеличить значение: ${label}`} onClick={() => stepNumber(1)} />
+            <button type="button" aria-label={`Уменьшить значение: ${label}`} onClick={() => stepNumber(-1)} />
+          </span>
+        )}
       </div>
-      {note && (
-        <span id={`${id}-note`} className={error ? 'ds-field-error' : 'ds-field-note'}>
-          {error && <Icon name="warning" size={16} />}{note}
-        </span>
-      )}
+      {note && (!error || hint) && <span id={`${fieldId}-note`} className="ds-field-note">{note}</span>}
+      {error && <span id={`${fieldId}-error`} className="ds-field-error"><Icon name="warning" size={16} />{error}</span>}
+    </div>
+  );
+}
+
+export function TagSearch({ children, ref, ...inputProps }) {
+  return (
+    <div className="ds-tag-search" data-invalid={inputProps['aria-invalid'] || undefined}>
+      <img src={searchIcon} width={16} height={16} alt="" />
+      {children}
+      <input {...inputProps} ref={ref} type="search" autoComplete="off" />
     </div>
   );
 }
@@ -53,7 +114,7 @@ export function Tag({ children, selected, onClick, onRemove }) {
   }
   if (onClick) {
     return (
-      <button type="button" className="ds-tag" aria-pressed={Boolean(selected)} onClick={onClick}>
+      <button type="button" className="ds-tag" aria-pressed={selected} onClick={onClick}>
         {selected && <Icon name="check" size={16} />}{children}
       </button>
     );
@@ -85,13 +146,28 @@ export function Choice({ children, type = 'checkbox', switchStyle = false, ...pr
   );
 }
 
-export function Stepper({ steps, current, onChange }) {
+export function RadioFields({ label, name, options, value, onChange }) {
+  return (
+    <fieldset className="ds-radio-fields">
+      <legend>{label}</legend>
+      <div className="ds-radio-fields-options">
+        {options.map(([option, text]) => (
+          <Choice key={option} type="radio" name={name} value={option} checked={value === option}
+            onChange={() => onChange(option)}>{text}</Choice>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function Stepper({ steps, current, onChange, maxReachable = steps.length - 1, disabled = false }) {
   return (
     <nav className="ds-stepper" aria-label="Шаги формы">
       <div>
         {steps.map((label, index) => (
           <button type="button" key={label} data-complete={index <= current} aria-current={index === current ? 'step' : undefined}
-            aria-label={`Шаг ${index + 1}. ${label}`} onClick={() => onChange(index)}>
+            aria-label={`Шаг ${index + 1}. ${label}`} disabled={disabled || index > maxReachable}
+            onClick={() => { if (index !== current) onChange(index); }}>
             <span className="ds-step-tooltip" aria-hidden="true">{`${index + 1}. ${label}`}</span>
           </button>
         ))}

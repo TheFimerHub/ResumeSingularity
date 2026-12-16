@@ -27,7 +27,7 @@ const CreateRecruitmentRequestPage = () => {
     }
 
     return (
-        <div className="requestsPage requestsPage--wizard">
+        <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
             <Header />
             <main className="requestsPage__main requestWizardPage">
                 <Link className="requestsPage__back" to="/recruitment-requests">

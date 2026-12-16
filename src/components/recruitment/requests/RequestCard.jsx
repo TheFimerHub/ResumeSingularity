@@ -119,7 +119,7 @@ const RequestCard = ({
                         <img src={menuIcon} width={20} height={20} alt="" />
                     </button>
                     {menuOpen && <div className="requestsPage__cardMenu">
-                        <Link to={`/recruitment-requests/${encodeURIComponent(String(request.id))}`}>
+                        <Link to={`/recruitment-requests/${encodeURIComponent(String(request.id))}${request.status === 'ARCHIVED' ? '' : '?edit=1'}`}>
                             {request.status === 'ARCHIVED' ? 'Открыть заявку' : 'Редактировать'}
                         </Link>
                         {request.status === 'OPEN' && <button type="button" disabled={archiving}

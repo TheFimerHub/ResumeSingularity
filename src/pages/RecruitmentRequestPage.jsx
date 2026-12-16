@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import { requestTitle } from '../components/recruitment/requests/requestUtils.js';
-import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
+import RecruitmentRequestWizard from '../components/recruitment/RecruitmentRequestWizard.jsx';
+import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
 import { useSession } from '../components/auth/sessionContext.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
@@ -36,6 +37,7 @@ import {
 import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 import { resolveOwnResponse } from '../utils/release109Logic.js';
 import './catalog.css';
+import './requestsPage.css';
 
 const readyLabel = (value) => {
     if (value === true) return 'Да';
@@ -45,13 +47,14 @@ const readyLabel = (value) => {
 
 const RecruitmentRequestPage = () => {
     const { id } = useParams();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const editMode = searchParams.get('edit');
     const { role } = useSession();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
     const [cardId, setCardId] = useState(null);
     const [cardReady, setCardReady] = useState(false);
     const [request, setRequest] = useState(null);
-    const [form, setForm] = useState(null);
     const [responses, setResponses] = useState([]);
     const [responsesLoaded, setResponsesLoaded] = useState(false);
     const [specialities, setSpecialities] = useState([]);
@@ -86,7 +89,6 @@ const RecruitmentRequestPage = () => {
 
         if (requestResult.status !== 'fulfilled') {
             setRequest(null);
-            setForm(null);
             setResponses([]);
             setResponsesLoaded(false);
             setError(requestResult.reason?.message || 'Заявка не найдена');
@@ -106,7 +108,6 @@ const RecruitmentRequestPage = () => {
         const row = requestResult.value;
         const responsesOk = responseResult.status === 'fulfilled';
         setRequest(row);
-        setForm(formFromRequest(row));
         setResponses(responsesOk ? responseResult.value || [] : []);
         setResponsesLoaded(responsesOk);
         setResponsesError(
@@ -239,56 +240,57 @@ const RecruitmentRequestPage = () => {
         }));
     }, [cardReady, cardId, ownResponse, responsesLoaded, ownResponseState.state, isStudent]);
 
-    async function handleSave(event) {
-        event.preventDefault();
-        setSaving(true);
-        setNotice('');
-        setError('');
-        try {
-            const payload = draft ? draftPayloadFromForm(form) : payloadFromForm(form);
-            const saved = await updateRecruitmentRequest(id, payload);
-            setRequest(saved);
-            setForm(formFromRequest(saved));
-            setNotice(draft ? 'Черновик сохранён' : 'Заявка сохранена');
-        } catch (err) {
-            setError(err.message || 'Не удалось сохранить');
-        } finally {
-            setSaving(false);
-        }
+    function setEditorMode(value, options) {
+        const next = new URLSearchParams(searchParams);
+        if (value) next.set('edit', value);
+        else next.delete('edit');
+        setSearchParams(next, options);
     }
 
-    async function handlePublish() {
-        if (!canManage || !draft) return;
-        setSaving(true);
+    function openEditor(value = '1') {
+        if (!canManage || archived || saving || loading) return;
         setNotice('');
-        setError('');
-        let draftSaved = false;
+        setEditorMode(value);
+    }
+
+    async function saveEdits(form, mode) {
+        if (!canManage || archived || !editMode) throw new Error('Заявка недоступна для редактирования');
+        const token = generation.current;
+        setSaving(true);
+        const publishing = draft && mode === 'publish';
         try {
-            // Публикуем актуальную форму: сервер проверяет сохранённые поля черновика.
-            await updateRecruitmentRequest(id, draftPayloadFromForm(form));
-            draftSaved = true;
-            await publishRecruitmentDraft(id);
+            const payload = draft && !publishing ? draftPayloadFromForm(form) : payloadFromForm(form);
+            await updateRecruitmentRequest(id, payload);
+            if (publishing) await publishRecruitmentDraft(id);
+            if (generation.current !== token) return;
+            setEditorMode(null, { replace: true });
             await load();
-            setNotice('Заявка опубликована');
-            logDebug109(() => ({
+            if (generation.current === token + 1) {
+                setNotice(publishing ? 'Заявка опубликована' : draft ? 'Черновик сохранён' : 'Заявка сохранена');
+            }
+            if (publishing) logDebug109(() => ({
                 scenario: 'request.manage',
                 stage: 'request.publish.result',
                 ok: true,
                 ids: { requestId: id },
             }));
         } catch (err) {
-            if (draftSaved) await load();
-            setError(err.message || 'Не удалось опубликовать черновик');
-            logDebug109(() => ({
+            if (publishing) logDebug109(() => ({
                 scenario: 'request.manage',
                 stage: 'request.publish.result',
                 ok: false,
                 errorType: errorTypeOf(err),
                 ids: { requestId: id },
             }));
+            throw err;
         } finally {
             setSaving(false);
         }
+    }
+
+    function cancelEditing() {
+        setEditorMode(null, { replace: true });
+        void load();
     }
 
     async function handleClose() {
@@ -434,6 +436,23 @@ const RecruitmentRequestPage = () => {
         }
     }
 
+    if (canManage && !archived && !loading && String(request?.id) === id && (editMode === '1' || editMode === 'publish')) {
+        return (
+            <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
+                <Header />
+                <main className="requestsPage__main requestWizardPage">
+                    <button type="button" className="requestsPage__back requestWizardPage__backButton"
+                        onClick={cancelEditing} disabled={saving}>
+                        <BackArrowIcon />К заявке
+                    </button>
+                    <h1 className="requestWizardPage__title">{draft ? 'Редактировать черновик' : 'Редактировать заявку'}</h1>
+                    <RecruitmentRequestWizard key={id} mode={draft ? 'edit-draft' : 'edit-request'}
+                        initialForm={formFromRequest(request)} initialStep={editMode === 'publish' && draft ? 3 : 0} onSave={saveEdits} onCancel={cancelEditing} />
+                </main>
+            </div>
+        );
+    }
+
     return (
         <div className="catalog">
             <Header />
@@ -461,12 +480,16 @@ const RecruitmentRequestPage = () => {
                             </div>
                             {canManage && !archived ? (
                                 <div className="catalog__actions">
+                                    <button type="button" className="catalog__btn catalog__btn--ghost"
+                                        disabled={saving || loading} onClick={() => openEditor()}>
+                                        Редактировать
+                                    </button>
                                     {draft ? (
                                         <button
                                             type="button"
                                             className="catalog__btn"
-                                            disabled={saving}
-                                            onClick={handlePublish}
+                                            disabled={saving || loading}
+                                            onClick={() => openEditor('publish')}
                                         >
                                             Опубликовать
                                         </button>
@@ -633,47 +656,6 @@ const RecruitmentRequestPage = () => {
                                         </div>
                                     </>
                                 )}
-                            </section>
-                        ) : null}
-
-                        {canManage && !archived && form ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">
-                                    {draft ? 'Черновик — можно сохранить неполным' : 'Редактирование'}
-                                </h2>
-                                <form onSubmit={handleSave}>
-                                    <RecruitmentRequestForm
-                                        form={form}
-                                        onChange={setForm}
-                                        specialities={specialities}
-                                        cities={cities}
-                                        skills={skills}
-                                        disabled={saving}
-                                        actions={(
-                                            <>
-                                                <button
-                                                    type="submit"
-                                                    className="requestForm__primaryAction"
-                                                    disabled={saving}
-                                                >
-                                                    {saving
-                                                        ? 'Сохранение…'
-                                                        : draft ? 'Сохранить черновик' : 'Сохранить'}
-                                                </button>
-                                                {draft ? (
-                                                    <button
-                                                        type="button"
-                                                        className="requestForm__draftAction"
-                                                        disabled={saving}
-                                                        onClick={handlePublish}
-                                                    >
-                                                        Сохранить и опубликовать
-                                                    </button>
-                                                ) : null}
-                                            </>
-                                        )}
-                                    />
-                                </form>
                             </section>
                         ) : null}
 

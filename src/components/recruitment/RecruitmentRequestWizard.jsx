@@ -3,10 +3,9 @@ import { COOPERATION_FORMAT, ENGAGEMENT, WEEKLY_LOAD, namesById } from '../../pa
 import { listCatalogCities } from '../../services/recruitmentApi.js';
 import { getAllSkills, getAllSpecialities } from '../../services/studentApi.js';
 import { emptyRequestForm, getRecruitmentFormErrors } from '../../utils/recruitmentForm.js';
-import searchIcon from '../../assets/icons/searchIcon.svg';
-import selectArrow from '../../assets/icons/resume-select-arrow.svg';
-import { StepProgress } from '../resumeCreator/StepperFooter/StepperFooter.jsx';
-import { PencilIcon } from './requests/icons.jsx';
+import { Button, Card, Choice, Field, RadioFields, Stepper, Tag, TagSearch } from '../../../design-system/components.jsx';
+import '../../../design-system/tokens.css';
+import { Icon } from '../../../design-system/icons/index.jsx';
 import './requestWizard.css';
 
 const STEPS = [
@@ -14,7 +13,7 @@ const STEPS = [
         label: 'Кого ищем',
         title: 'Кого вы ищете',
         description: 'Укажите, сколько студентов нужно, какие специальности и города подходят.',
-        fields: ['studentCount', 'specialityIds', 'cityIds'],
+        fields: ['studentCount', 'cooperationFormat', 'specialityIds', 'cityIds', 'title'],
     },
     {
         label: 'Задачи',
@@ -38,6 +37,19 @@ const STEPS = [
 
 const PAPERWORK_CHOICES = { SELF_EMPLOYED: 'Самозанятость / ИП', LABOR_CODE: 'Трудовой договор', OTHER: 'Другое' };
 const INITIAL_OPTIONS = 5;
+const ANY_SPECIALITY = 'Любая специальность';
+
+function tomorrowAtTen() {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const month = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const day = String(tomorrow.getDate()).padStart(2, '0');
+    return `${tomorrow.getFullYear()}-${month}-${day}T10:00`;
+}
+
+function includesAll(ids, items) {
+    return items.length > 0 && items.every(({ id }) => ids.includes(id));
+}
 const SALARY_FORMAT = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 const loadSkills = () => getAllSkills({ throwOnError: true });
 
@@ -70,94 +82,6 @@ function useCatalog(load) {
     return { ...catalog, retry };
 }
 
-function Dropdown({ options, placeholder, ...props }) {
-    const [open, setOpen] = useState(false);
-    const root = useRef(null);
-    const trigger = useRef(null);
-    const entries = [['', placeholder || 'Не выбрано'], ...Object.entries(options)];
-
-    useEffect(() => {
-        if (!open) return;
-        function outside(event) {
-            if (!root.current?.contains(event.target)) setOpen(false);
-        }
-        document.addEventListener('pointerdown', outside);
-        return () => document.removeEventListener('pointerdown', outside);
-    }, [open]);
-
-    function choose(value) {
-        props.onChange({ target: { value } });
-        setOpen(false);
-        trigger.current?.focus();
-    }
-
-    function handleKey(event) {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            setOpen(false);
-            trigger.current?.focus();
-        }
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            if (!open) {
-                setOpen(true);
-                requestAnimationFrame(() => root.current?.querySelector('[aria-selected="true"]')?.focus());
-            } else {
-                const items = [...root.current.querySelectorAll('[role="option"]')];
-                const index = items.indexOf(document.activeElement);
-                items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-            }
-        }
-        if (event.key === 'Tab') setOpen(false);
-    }
-
-    return (
-        <div className="requestWizard__dropdown" ref={root} onKeyDown={handleKey}
-            onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                    setOpen(false);
-                    props.onBlur?.();
-                }
-            }}>
-            <button type="button" ref={trigger} id={props.id}
-                className="requestWizard__control requestWizard__dropdownTrigger"
-                data-empty={!props.value} aria-haspopup="listbox" aria-expanded={open}
-                aria-controls={open ? props.id + '-options' : undefined}
-                aria-invalid={props['aria-invalid']} aria-describedby={props['aria-describedby']}
-                onClick={() => setOpen(!open)}>
-                <span>{options[props.value] || placeholder || 'Не выбрано'}</span>
-                <img src={selectArrow} width={18} height={9} alt="" />
-            </button>
-            {open && (
-                <div className="requestWizard__dropdownMenu" role="listbox"
-                    aria-label={document.getElementById(props.id)?.labels?.[0]?.textContent || 'Варианты'}
-                    id={props.id + '-options'}>
-                    {entries.map(([value, label]) => (
-                        <button key={value} type="button" role="option"
-                            aria-selected={props.value === value} tabIndex={-1}
-                            className="requestWizard__dropdownOption" onClick={() => choose(value)}>
-                            {label}{props.value === value && <span aria-hidden="true">✓</span>}
-                        </button>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
-}
-
-function Field({ id, label, required, hint, error, children }) {
-    return (
-        <div className="requestWizard__field">
-            <label className="requestWizard__label" htmlFor={id}>
-                {label}{required && <span className="requestWizard__required" aria-hidden="true"> *</span>}
-            </label>
-            {children}
-            {hint && <p className="requestWizard__hint" id={`${id}-hint`}>{hint}</p>}
-            {error && <p className="requestWizard__error" id={`${id}-error`}>{error}</p>}
-        </div>
-    );
-}
-
 function CatalogPicker({ id, label, required, placeholder, catalog, selected, error, onChange, anyLabel }) {
     const [query, setQuery] = useState('');
     const [limit, setLimit] = useState(INITIAL_OPTIONS);
@@ -167,16 +91,16 @@ function CatalogPicker({ id, label, required, placeholder, catalog, selected, er
     const results = items.filter(({ id: itemId, name }) =>
         !selected.includes(itemId) && name.toLocaleLowerCase('ru').includes(search),
     );
-    const allSelected = Boolean(anyLabel) && items.length > 0 && items.every((item) => selected.includes(item.id));
-    const selectedItems = allSelected ? [{ id: 'any', name: anyLabel }] : items.filter(({ id: itemId }) => selected.includes(itemId));
+    const allSelected = Boolean(anyLabel) && includesAll(selected, items);
+    const selectedItems = allSelected ? [] : items.filter(({ id: itemId }) => selected.includes(itemId));
+
+    function toggleAll() {
+        onChange(allSelected ? [] : items.map(({ id }) => id));
+        setQuery('');
+        setLimit(INITIAL_OPTIONS);
+    }
 
     function toggle(itemId) {
-        if (itemId === 'any') {
-            onChange(allSelected ? [] : items.map((item) => item.id));
-            setQuery('');
-            searchInput.current?.focus();
-            return;
-        }
         const removing = selected.includes(itemId);
         onChange(removing ? selected.filter((value) => value !== itemId) : [...selected, itemId]);
         if (!removing) {
@@ -191,39 +115,26 @@ function CatalogPicker({ id, label, required, placeholder, catalog, selected, er
             <label className="requestWizard__label" id={`${id}-label`} htmlFor={id}>
                 {label}{required && <span className="requestWizard__required" aria-hidden="true"> *</span>}
             </label>
-            <div className="requestWizard__searchBox" data-invalid={Boolean(error)}>
-                <img src={searchIcon} width={16} height={16} alt="" />
+            <TagSearch
+                ref={searchInput}
+                id={id}
+                value={query}
+                placeholder={placeholder}
+                disabled={status !== 'ready' || items.length === 0}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? `${id}-error` : undefined}
+                onChange={(event) => {
+                    setQuery(event.target.value);
+                    setLimit(INITIAL_OPTIONS);
+                }}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+                }}
+            >
                 {selectedItems.map((item) => (
-                    <button
-                        key={item.id}
-                        type="button"
-                        className="requestWizard__chip requestWizard__chip--selected"
-                        aria-label={`Убрать «${item.name}»`}
-                        onClick={() => toggle(item.id)}
-                    >
-                        {item.name}<span aria-hidden="true">×</span>
-                    </button>
+                    <Tag key={item.id} onRemove={() => toggle(item.id)}>{item.name}</Tag>
                 ))}
-                <input
-                    ref={searchInput}
-                    className="requestWizard__search"
-                    id={id}
-                    type="search"
-                    value={query}
-                    placeholder={placeholder}
-                    disabled={status !== 'ready' || items.length === 0}
-                    autoComplete="off"
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? `${id}-error` : undefined}
-                    onChange={(event) => {
-                        setQuery(event.target.value);
-                        setLimit(INITIAL_OPTIONS);
-                    }}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-                    }}
-                />
-            </div>
+            </TagSearch>
             {error && <p className="requestWizard__error" id={`${id}-error`}>{error}</p>}
             {status === 'loading' && <p className="requestWizard__hint" role="status">Загружаем варианты…</p>}
             {status !== 'loading' && items.length === 0 && (
@@ -231,88 +142,114 @@ function CatalogPicker({ id, label, required, placeholder, catalog, selected, er
                     <p className="requestWizard__hint">
                         {status === 'error' ? 'Не удалось загрузить варианты.' : 'В справочнике пока нет вариантов.'}
                     </p>
-                    <button className="requestWizard__textButton" type="button" onClick={retry}>Повторить</button>
+                    <Button variant="ghost" onClick={retry}>Повторить</Button>
                 </div>
             )}
             {items.length > 0 && results.length === 0 && search && (
                 <p className="requestWizard__hint" role="status">Ничего не найдено. Попробуйте другой запрос.</p>
             )}
-            {anyLabel && !allSelected && status === 'ready' && items.length > 0 && !search && (
-                <button className="requestWizard__chip" type="button" onClick={() => toggle('any')}>{anyLabel}</button>
+            {anyLabel && status === 'ready' && items.length > 0 && (
+                <Choice checked={allSelected} onChange={toggleAll}>{anyLabel}</Choice>
             )}
             {results.length > 0 && (
                 <div className="requestWizard__chips" role="group" aria-labelledby={`${id}-label`}>
                     {results.slice(0, limit).map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            className="requestWizard__chip"
-                            onClick={() => toggle(item.id)}
-                        >
-                            {item.name}
-                        </button>
+                        <Tag key={item.id} onClick={() => toggle(item.id)}>{item.name}</Tag>
                     ))}
                 </div>
             )}
             {limit < results.length && (
-                <button className="requestWizard__textButton" type="button" onClick={() => setLimit(limit + 15)}>
+                <Button variant="ghost" className="requestWizard__more" onClick={() => setLimit(limit + 15)}>
                     Показать ещё
-                </button>
+                </Button>
             )}
         </div>
     );
 }
 
 function selectionLabel(ids, catalogue, anyLabel) {
-    if (catalogue.length && catalogue.every((item) => ids.includes(item.id))) return anyLabel;
+    if (includesAll(ids, catalogue)) return anyLabel;
     return namesById(ids, catalogue);
 }
 
 function Review({ form, catalogues, onEdit }) {
     const title = form.title.trim()
-        ? form.title.trim() : selectionLabel(form.specialityIds, catalogues.specialityIds.items, 'Любая специальность');
-    const sections = [
-        ['Задачи', form.tasks], ['Требования', form.qualificationRequirements],
-        ['Условия работы', form.workConditions], ['Сроки работы', form.scheduleNote],
-        ['Дополнительная информация', form.extraInfo],
+        ? form.title.trim() : selectionLabel(form.specialityIds, catalogues.specialityIds.items, ANY_SPECIALITY);
+    const salary = form.paid && form.salary ? `${SALARY_FORMAT.format(Number(form.salary))}/мес` : '';
+    const facts = [
+        ['Формат', COOPERATION_FORMAT[form.cooperationFormat]],
+        ['Город', selectionLabel(form.cityIds, catalogues.cityIds.items, 'Любой город')],
+        ['Мест для студентов', form.studentCount],
     ];
+    const conditions = [
+        ['Нагрузка', WEEKLY_LOAD[form.weeklyLoad]],
+        ['Занятость', ENGAGEMENT[form.engagement]],
+        ['Оформление сотрудничества', PAPERWORK_CHOICES[form.paperwork]],
+    ].filter(([, value]) => value);
+    const skills = form.skillIds.length ? namesById(form.skillIds, catalogues.skillIds.items) : '';
+    const sections = [
+        { title: 'Задачи и требования', editLabel: 'Задачи', step: 1, content: [
+            ['Задачи', form.tasks], ['Требования', form.qualificationRequirements],
+            ['Навыки', skills], ['Дополнительная информация', form.extraInfo],
+        ] },
+        { title: 'Условия работы', editLabel: 'Условия', step: 2, content: [
+            ['Условия', form.workConditions], ['Сроки работы', form.scheduleNote],
+        ] },
+    ];
+
+    function editButton(step, label) {
+        return (
+            <Button variant="ghost" onClick={() => onEdit(step)} aria-label={`Изменить раздел «${label}»`}>
+                <Icon name="edit" source="product" size={16} />Изменить
+            </Button>
+        );
+    }
+
     return (
-        <article className="requestWizard__vacancy">
-            <p className="requestWizard__hint">Предпросмотр для студента</p>
-            <h3>{title}</h3>
-            <p className="requestWizard__vacancySalary">
-                {form.paid ? (form.salary ? SALARY_FORMAT.format(Number(form.salary)) : 'Оплата по договорённости') : 'Без оплаты'}
-            </p>
-            <div className="requestWizard__chips">
-                {[COOPERATION_FORMAT[form.cooperationFormat], selectionLabel(form.cityIds, catalogues.cityIds.items, 'Любой город'),
-                    WEEKLY_LOAD[form.weeklyLoad], ENGAGEMENT[form.engagement], PAPERWORK_CHOICES[form.paperwork]]
-                    .filter(Boolean).map((text) => <span className="requestWizard__chip" key={text}>{text}</span>)}
-            </div>
-            <p className="requestWizard__hint">Мест для студентов — {form.studentCount}</p>
-            {sections.filter(([, text]) => text.trim()).map(([label, text]) => (
-                <section key={label}><h4>{label}</h4><p>{text}</p></section>
+        <Card className="requestWizard__vacancy">
+            <header className="requestWizard__vacancySection">
+                <div className="requestWizard__vacancyHeading">
+                    <h3>{title}</h3>
+                    {editButton(0, 'Кого ищем')}
+                </div>
+                {salary && <p className="requestWizard__vacancySalary">{salary}</p>}
+                <dl className="requestWizard__vacancyFacts">
+                    {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                </dl>
+            </header>
+            {sections.map(({ title: heading, editLabel, step, content }) => (
+                <section key={heading} className="requestWizard__vacancySection">
+                    <div className="requestWizard__vacancyHeading">
+                        <h4>{heading}</h4>
+                        {editButton(step, editLabel)}
+                    </div>
+                    {step === 2 && conditions.length > 0 && (
+                        <dl className="requestWizard__vacancyFacts">
+                            {conditions.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                        </dl>
+                    )}
+                    <dl className="requestWizard__vacancyDetails">
+                        {content.filter(([, value]) => value.trim()).map(([label, value]) => (
+                            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                        ))}
+                    </dl>
+                </section>
             ))}
-            {form.skillIds.length > 0 && <section><h4>Навыки</h4><p>{namesById(form.skillIds, catalogues.skillIds.items)}</p></section>}
-            <div className="requestWizard__chips">
-                {STEPS.slice(0, 3).map(({ label }, index) => (
-                    <button type="button" className="requestWizard__textButton" key={label}
-                        onClick={() => onEdit(index)} aria-label={`Изменить раздел «${label}»`}>
-                        <PencilIcon />{label}
-                    </button>
-                ))}
-            </div>
-        </article>
+        </Card>
     );
 }
 
-export default function RecruitmentRequestWizard({ onSave }) {
+export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm, initialStep = 0, mode = 'create' }) {
+    const editing = mode !== 'create';
+    const editingPublished = mode === 'edit-request';
     const baseId = useId();
-    const [form, setForm] = useState(emptyRequestForm);
-    const [publicationMode, setPublicationMode] = useState('now');
-    const [step, setStep] = useState(0);
-    const [furthestStep, setFurthestStep] = useState(0);
+    const [form, setForm] = useState(() => initialForm ?? emptyRequestForm());
+    const [publicationMode, setPublicationMode] = useState(initialForm?.publishedFrom ? 'scheduled' : 'now');
+    const [showPublicationEnd, setShowPublicationEnd] = useState(Boolean(initialForm?.publishedTo));
+    const [step, setStep] = useState(initialStep);
+    const [furthestStep, setFurthestStep] = useState(editing ? STEPS.length - 1 : 0);
     const [revealed, setRevealed] = useState([]);
-    const [focusTarget, setFocusTarget] = useState(null);
+    const [focusTarget, setFocusTarget] = useState(editing ? { id: `${baseId}-step` } : null);
     const [saving, setSaving] = useState(null);
     const [submitError, setSubmitError] = useState('');
     const savingRef = useRef(false);
@@ -325,12 +262,19 @@ export default function RecruitmentRequestWizard({ onSave }) {
     const isFinal = step === STEPS.length - 1;
     const effectiveForm = { ...form, publishedFrom: publicationMode === 'now' ? '' : form.publishedFrom };
     const errors = getRecruitmentFormErrors(effectiveForm);
-    if (publicationMode === 'scheduled') {
+    const titleRequired = includesAll(form.specialityIds, specialities.items);
+    const suggestedTitle = titleRequired ? '' : namesById(form.specialityIds, specialities.items).replace(/^—$/, '');
+    if (!editingPublished && !Object.hasOwn(COOPERATION_FORMAT, form.cooperationFormat)) {
+        errors.cooperationFormat = 'Выберите формат сотрудничества';
+    }
+    if (titleRequired && !form.title.trim()) errors.title = 'Введите название заявки';
+    if (publicationMode === 'scheduled' && (!editingPublished || form.publishedFrom !== initialForm.publishedFrom)) {
         if (!form.publishedFrom || new Date(form.publishedFrom) <= new Date()) {
             errors.publishedFrom = 'Укажите дату и время в будущем';
         }
     }
-    if (form.publishedTo && new Date(form.publishedTo) <= new Date()) {
+    if (form.publishedTo && (!editingPublished || form.publishedTo !== initialForm.publishedTo)
+        && new Date(form.publishedTo) <= new Date()) {
         errors.publishedTo = 'Укажите дату окончания в будущем';
     }
     const errorFor = (name) => revealed.includes(name) ? errors[name] : undefined;
@@ -362,7 +306,7 @@ export default function RecruitmentRequestWizard({ onSave }) {
     function setField(name, value) {
         setForm((previous) => ({
             ...previous, [name]: value,
-            ...(name === 'weeklyLoad' ? { engagement: value ? (value === 'H40_PLUS' ? 'FULL_TIME' : 'PART_TIME') : '' } : {}),
+            ...(!editing && name === 'weeklyLoad' ? { engagement: value ? (value === 'H40_PLUS' ? 'FULL_TIME' : 'PART_TIME') : '' } : {}),
         }));
         if (submitError) setSubmitError('');
     }
@@ -386,11 +330,10 @@ export default function RecruitmentRequestWizard({ onSave }) {
         try {
             await onSave({
                 ...effectiveForm,
-                title: form.title.trim()
-                    ? form.title.trim() : selectionLabel(form.specialityIds, specialities.items, 'Любая специальность').replace(/^—$/, ''),
+                title: form.title.trim() || suggestedTitle,
             }, mode);
         } catch (error) {
-            setSubmitError(error?.message || (draft ? 'Не удалось сохранить черновик' : 'Не удалось создать заявку'));
+            setSubmitError(error?.message || (draft ? 'Не удалось сохранить черновик' : editingPublished ? 'Не удалось сохранить заявку' : 'Не удалось опубликовать заявку'));
             setFocusTarget({ id: fieldId('submit-error') });
         } finally {
             savingRef.current = false;
@@ -402,45 +345,45 @@ export default function RecruitmentRequestWizard({ onSave }) {
         event.preventDefault();
         if (savingRef.current) return;
         if (isFinal) {
-            void save('publish');
+            void save(editingPublished ? 'update' : 'publish');
         } else if (check(errors, currentStep.fields)) {
             goTo(step + 1);
         }
     }
 
     function field(name, label, { required, hint, options, placeholder, rows, type = 'text', ...attributes } = {}) {
-        const id = fieldId(name);
-        const error = errorFor(name);
-        const props = {
-            id,
-            name,
-            required,
-            'aria-invalid': Boolean(error),
-            'aria-describedby': [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined,
-            value: name === 'salary' && form.salary ? Number(form.salary).toLocaleString('ru-RU') : form[name],
-            onChange: (event) => {
-                const value = event.target.value;
-                if (name === 'salary') {
-                    const amount = value.replace(/[\s₽]/g, '');
-                    if (/^\d*$/.test(amount)) setField(name, amount.replace(/^0+(?=\d)/, ''));
-                } else setField(name, value);
-            },
-            onBlur: () => reveal(type === 'datetime-local' ? ['publishedFrom', 'publishedTo'] : [name]),
-            className: 'requestWizard__control',
-            ...attributes,
-        };
         return (
-            <Field id={id} label={label} required={required} hint={hint} error={error}>
-                {options ? (
-                    <Dropdown {...props} options={options} placeholder={placeholder} />
-                ) : rows ? (
-                    <textarea {...props} rows={rows} placeholder={placeholder} />
-                ) : (
-                    <input {...props} type={type} placeholder={placeholder} />
-                )}
-            </Field>
+            <Field
+                id={fieldId(name)}
+                name={name}
+                label={label}
+                required={required}
+                hint={hint}
+                error={errorFor(name)}
+                options={options ? [['', 'Не выбрано'], ...Object.entries(options)] : undefined}
+                placeholder={placeholder}
+                rows={rows}
+                type={options || rows ? undefined : type}
+                value={name === 'salary' && form.salary ? Number(form.salary).toLocaleString('ru-RU') : form[name]}
+                onChange={(event) => {
+                    const value = event.target.value;
+                    if (name === 'salary') {
+                        const amount = value.replace(/[\s₽]/g, '');
+                        if (/^\d*$/.test(amount)) setField(name, amount.replace(/^0+(?=\d)/, ''));
+                    } else setField(name, value);
+                }}
+                onBlur={() => reveal(type === 'datetime-local' ? ['publishedFrom', 'publishedTo'] : [name])}
+                {...attributes}
+            />
         );
     }
+
+    const primaryLabel = !isFinal ? 'Продолжить'
+        : saving === 'update' ? 'Сохраняем изменения…'
+        : saving === 'publish' ? 'Отправляем заявку…'
+        : editingPublished ? 'Сохранить изменения'
+        : publicationMode === 'scheduled' ? 'Запланировать'
+        : mode === 'edit-draft' ? 'Сохранить и опубликовать' : 'Опубликовать';
 
     function picker(name, label, placeholder, required = false) {
         return (
@@ -451,7 +394,7 @@ export default function RecruitmentRequestWizard({ onSave }) {
                 placeholder={placeholder}
                 catalog={catalogues[name]}
                 selected={form[name]}
-                anyLabel={name === 'specialityIds' ? 'Любая специальность' : name === 'cityIds' ? 'Любой город' : undefined}
+                anyLabel={name === 'specialityIds' ? ANY_SPECIALITY : name === 'cityIds' ? 'Любой город' : undefined}
                 error={errorFor(name)}
                 onChange={(value) => setField(name, value)}
             />
@@ -462,24 +405,36 @@ export default function RecruitmentRequestWizard({ onSave }) {
         <div className="requestWizard">
             <form className="requestWizard__panel" noValidate onSubmit={handleSubmit} aria-labelledby={fieldId('step')} aria-busy={Boolean(saving)}>
                 <div className="requestWizard__intro">
-                    <h2 id={fieldId('step')} tabIndex={-1}>{currentStep.title}</h2>
-                    <p>{currentStep.description}</p>
+                    <h2 id={fieldId('step')} tabIndex={-1}>{isFinal && editingPublished ? 'Проверка изменений' : currentStep.title}</h2>
+                    <p>{isFinal && editingPublished ? 'Проверьте данные заявки перед сохранением.' : currentStep.description}</p>
                 </div>
                 <fieldset className="requestWizard__body" disabled={Boolean(saving)} key={step}>
                     {step === 0 && (
                         <>
                             <div className="requestWizard__row">
-                                {field('studentCount', 'Сколько студентов нужно', { type: 'number', required: true, min: 1, step: 1 })}
-                                {field('cooperationFormat', 'Формат сотрудничества', { options: COOPERATION_FORMAT })}
+                                {field('studentCount', 'Сколько студентов нужно', { type: 'number', required: true, min: 1, step: 1,
+                                    onStepValue: (value) => setField('studentCount', value),
+                                })}
+                                {field('cooperationFormat', 'Формат сотрудничества', { options: COOPERATION_FORMAT, required: !editingPublished })}
                             </div>
                             <div className="requestWizard__row requestWizard__row--catalogues">
                                 {picker('specialityIds', 'Специальности', 'Поиск специальности', true)}
                                 {picker('cityIds', 'Города', 'Поиск города', true)}
                             </div>
                             {field('title', 'Название заявки', {
-                                maxLength: 255, placeholder: selectionLabel(form.specialityIds, specialities.items, 'Любая специальность'),
-                                hint: 'Необязательно. По умолчанию — выбранные специальности через запятую.',
+                                required: titleRequired,
+                                maxLength: 255,
+                                placeholder: suggestedTitle || 'Например, Стажёр в продуктовую команду',
+                                help: titleRequired
+                                    ? 'Укажите название для заявки с любой специальностью.'
+                                    : 'Необязательно. По умолчанию — выбранные специальности через запятую.',
                             })}
+                            {editing && (
+                                <div className="requestWizard__row">
+                                    {field('companyName', 'Название компании', { maxLength: 255 })}
+                                    {field('readyToRequestStudents', 'Готовы запросить студентов', { options: { yes: 'Да', no: 'Нет' } })}
+                                </div>
+                            )}
                         </>
                     )}
                     {step === 1 && (
@@ -499,40 +454,25 @@ export default function RecruitmentRequestWizard({ onSave }) {
                     {step === 2 && (
                         <>
                             <div className="requestWizard__row">
-                                <fieldset className="requestWizard__field requestWizard__payment">
-                                    <legend className="requestWizard__label">Оплата</legend>
-                                    <div className="requestWizard__paymentOptions">
-                                        {[false, true].map((paid) => (
-                                            <label key={String(paid)} className="requestWizard__choice">
-                                                <input
-                                                    type="radio"
-                                                    name="paid"
-                                                    checked={form.paid === paid}
-                                                    onChange={() => setField('paid', paid)}
-                                                />
-                                                {paid ? 'С оплатой' : 'Без оплаты'}
-                                            </label>
-                                        ))}
-                                    </div>
-                                </fieldset>
-                                {form.paid && field('salary', 'Зарплата, ₽', {
-                                    inputMode: 'numeric', autoComplete: 'off', placeholder: '20 000', hint: 'Укажите сумму в рублях. Если она обсуждается, оставьте поле пустым.',
-                                })}
-                            </div>
-                            <div className="requestWizard__row">
-                                {field('weeklyLoad', 'Нагрузка в неделю', { options: WEEKLY_LOAD })}
-                            </div>
-                            <fieldset className="requestWizard__payment">
-                                <legend className="requestWizard__label">Оформление</legend>
-                                <div className="requestWizard__paymentOptions">
-                                    {Object.entries(PAPERWORK_CHOICES).map(([value, label]) => (
-                                        <label className="requestWizard__choice" key={value}>
-                                            <input type="radio" name="paperwork" checked={form.paperwork === value}
-                                                onChange={() => setField('paperwork', value)} />{label}
-                                        </label>
-                                    ))}
+                                <Choice switchStyle name="paid" checked={form.paid}
+                                    onChange={(event) => setField('paid', event.target.checked)}>
+                                    С оплатой
+                                </Choice>
+                                <div className="requestWizard__salary" data-inactive={!form.paid || undefined}>
+                                    {field('salary', 'Зарплата, ₽/мес', {
+                                        inputMode: 'numeric', autoComplete: 'off', placeholder: '20 000',
+                                        hint: 'Укажите сумму в рублях. Если она обсуждается, оставьте поле пустым.',
+                                        onFocus: () => { if (!form.paid) setField('paid', true); },
+                                    })}
                                 </div>
-                            </fieldset>
+                            </div>
+                            <RadioFields label="Нагрузка в неделю" name="weeklyLoad" value={form.weeklyLoad}
+                                options={[['', 'Не выбрано'], ...Object.entries(WEEKLY_LOAD)]}
+                                onChange={(value) => setField('weeklyLoad', value)} />
+                            {editing && field('engagement', 'Занятость', { options: ENGAGEMENT })}
+                            <RadioFields label="Оформление сотрудничества" name="paperwork" value={form.paperwork}
+                                options={Object.entries(PAPERWORK_CHOICES)}
+                                onChange={(value) => setField('paperwork', value)} />
                             <div className="requestWizard__row">
                                 {field('workConditions', 'Условия работы', {
                                     required: true, rows: 3, placeholder: 'Например, удалённо, с наставником и созвоном раз в неделю.',
@@ -544,22 +484,52 @@ export default function RecruitmentRequestWizard({ onSave }) {
                     {isFinal && (
                         <>
                             <fieldset className="requestWizard__payment">
-                                <legend className="requestWizard__label">Когда опубликовать</legend>
+                                <legend className="requestWizard__label">{editingPublished ? 'Начало публикации' : 'Когда опубликовать'}</legend>
                                 <div className="requestWizard__paymentOptions">
-                                    {[['now', 'Опубликовать сейчас'], ['scheduled', 'Запланировать']].map(([value, label]) => (
-                                        <label className="requestWizard__choice" key={value}>
-                                            <input type="radio" name="publicationMode" checked={publicationMode === value}
-                                                onChange={() => setPublicationMode(value)} />{label}
-                                        </label>
+                                    {[['now', editingPublished ? 'Без даты начала' : 'Опубликовать сейчас'],
+                                        ['scheduled', editingPublished ? 'Указать дату начала' : 'Запланировать']].map(([value, label]) => (
+                                        <Choice key={value} type="radio" name="publicationMode" checked={publicationMode === value}
+                                            onChange={() => {
+                                                setPublicationMode(value);
+                                                if (value === 'scheduled' && !form.publishedFrom) {
+                                                    setField('publishedFrom', tomorrowAtTen());
+                                                }
+                                            }}>
+                                            {label}
+                                        </Choice>
                                     ))}
                                 </div>
                             </fieldset>
                             <div className="requestWizard__row">
                                 {publicationMode === 'scheduled' && field('publishedFrom', 'Дата и время публикации', {
-                                    type: 'datetime-local', required: true,
+                                    type: 'datetime-local', required: true, calendar: true,
                                     hint: `Часовой пояс — ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
                                 })}
-                                {field('publishedTo', 'Окончание публикации', { type: 'datetime-local', hint: 'Необязательно. Без даты заявка действует бессрочно.' })}
+                                <div className="requestWizard__publicationEnd">
+                                    {showPublicationEnd ? (
+                                        <>
+                                            {field('publishedTo', 'Окончание публикации', { type: 'datetime-local', calendar: true })}
+                                            <Button variant="ghost" onClick={() => {
+                                                setField('publishedTo', '');
+                                                setShowPublicationEnd(false);
+                                                setFocusTarget({ id: fieldId('choose-publication-end') });
+                                            }}>
+                                                Убрать окончание публикации
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="requestWizard__publicationEndLabel">Окончание публикации</span>
+                                            <Button id={fieldId('choose-publication-end')} variant="secondary" onClick={() => {
+                                                setShowPublicationEnd(true);
+                                                setFocusTarget({ id: fieldId('publishedTo') });
+                                            }}>
+                                                Выбрать окончание публикации
+                                            </Button>
+                                            <p className="ds-field-note">Без даты заявка действует бессрочно.</p>
+                                        </>
+                                    )}
+                                </div>
                             </div>
                             <Review form={form} catalogues={catalogues} onEdit={goTo} />
                         </>
@@ -572,28 +542,31 @@ export default function RecruitmentRequestWizard({ onSave }) {
                     </p>
                 )}
                 <div className="requestWizard__footer">
-                    <StepProgress
-                        currentStep={step + 1}
-                        totalSteps={STEPS.length}
-                        maxReachableStep={furthestStep + 1}
-                        stepLabels={STEPS.map(({ label }) => label)}
+                    <Stepper
+                        current={step}
+                        maxReachable={furthestStep}
+                        steps={STEPS.map(({ label }) => label)}
                         disabled={Boolean(saving)}
-                        onStepSelect={(stepNumber) => goTo(stepNumber - 1)}
+                        onChange={goTo}
                     />
                     <div className="requestWizard__footerBar">
-                        <span className="requestWizard__stepLabel">Шаг {step + 1} из {STEPS.length}</span>
-                        <button type="button" className="requestWizard__button requestWizard__button--quiet" onClick={() => void save('draft')} disabled={Boolean(saving)}>
-                            {saving === 'draft' ? 'Сохраняем черновик…' : 'Сохранить черновик'}
-                        </button>
+                        <div className="requestWizard__footerActions">
+                            {!editingPublished && (
+                                <Button variant="outline" onClick={() => void save('draft')} disabled={Boolean(saving)} busy={saving === 'draft'}>
+                                    {saving === 'draft' ? 'Сохраняем черновик…' : 'Сохранить черновик'}
+                                </Button>
+                            )}
+                            {onCancel && <Button variant="ghost" disabled={Boolean(saving)} onClick={onCancel}>Отмена</Button>}
+                        </div>
                         <div className="requestWizard__navigation">
                             {step > 0 && (
-                                <button type="button" className="requestWizard__button requestWizard__button--secondary" onClick={() => goTo(step - 1)} disabled={Boolean(saving)}>
+                                <Button variant="secondary" onClick={() => goTo(step - 1)} disabled={Boolean(saving)}>
                                     Назад
-                                </button>
+                                </Button>
                             )}
-                            <button type="submit" className="requestWizard__button requestWizard__button--primary" disabled={Boolean(saving)}>
-                                {saving === 'publish' ? 'Создаём заявку…' : isFinal ? (publicationMode === 'scheduled' ? 'Запланировать' : 'Опубликовать') : 'Продолжить'}
-                            </button>
+                            <Button type="submit" disabled={Boolean(saving)} busy={saving === 'publish' || saving === 'update'}>
+                                {primaryLabel}
+                            </Button>
                         </div>
                     </div>
                 </div>

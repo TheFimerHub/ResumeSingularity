@@ -1,0 +1,70 @@
+.ds-tag-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-xs);
+  min-width: 0;
+  min-height: var(--ds-size-control);
+  padding: var(--ds-space-xs) var(--ds-space-md);
+  border-bottom: 2px solid transparent;
+  border-radius: var(--ds-radius-field);
+  background: var(--ds-surface-filled);
+}
+
+.ds-tag-search:not(:has(.ds-tag)):has(input:placeholder-shown) {
+  background: var(--ds-surface-control);
+}
+
+.ds-tag-search > img {
+  flex: none;
+  opacity: 0.7;
+}
+
+.ds-tag-search:has(input:focus-visible) {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 0;
+}
+
+.ds-tag-search[data-invalid] {
+  border-bottom-color: var(--ds-error-text);
+}
+
+.ds-tag-search[data-invalid]:has(input:focus-visible) {
+  outline-color: var(--ds-error-text);
+}
+
+.ds-tag-search:has(input:disabled) {
+  background: var(--ds-surface-disabled);
+}
+
+.ds-tag-search > input {
+  flex: 1 1 112px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--ds-space-xs);
+  border: 0;
+  background: transparent;
+  color: var(--ds-text-primary);
+  font: var(--ds-font-body);
+}
+
+.ds-tag-search > input[type="search"]:focus-visible {
+  outline: none;
+}
+
+.ds-tag-search > input::placeholder {
+  color: var(--ds-text-placeholder);
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .ds-tag-search > button.ds-tag {
+    min-height: var(--ds-size-control);
+  }
+}
+
+@media (forced-colors: active) {
+  .ds-tag-search[data-invalid] {
+    border-bottom-color: ButtonText;
+  }
+}
