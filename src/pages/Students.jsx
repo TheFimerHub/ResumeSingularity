@@ -10,7 +10,7 @@ export default function Students() {
     const legacy = params.get('view') === 'legacy';
     return (
         <div className={legacy ? undefined : 'studentsDirectoryPage'}>
-            <Header />
+            <Header designSystem />
             {legacy ? <Suspense fallback={<p role="status">Загрузка каталога…</p>}><StudentsList /></Suspense> : <StudentDirectory />}
         </div>
     );

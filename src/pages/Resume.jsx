@@ -117,7 +117,7 @@ const Resume = () => {
 
     return (
         <>
-            <Header />
+            <Header designSystem />
             <main className="accountPage accountPage--profile">
                 <div className="accountPage__inner accountPage__inner--wide">
                     {loading ? (

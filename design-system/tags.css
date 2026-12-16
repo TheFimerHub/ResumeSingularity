@@ -1,0 +1,35 @@
+.ds-tag, .ds-status {
+  display: inline-flex; align-items: center; gap: var(--ds-space-sm); padding: 6px var(--ds-space-md);
+  border: 0; border-radius: var(--ds-radius-pill); font: var(--ds-font-body);
+  background: var(--ds-surface-raised); color: var(--ds-text-primary);
+}
+.ds-tag svg, .ds-status svg { flex: none; }
+button.ds-tag { cursor: pointer; }
+button.ds-tag:hover { background: var(--ds-surface-hover); }
+
+.ds-status, .ds-tag:is(.ds-tag--selected, [aria-pressed="true"]) {
+  background: var(--glass-tint, var(--ds-glass-fallback));
+  color: var(--glass-text, var(--ds-text-primary));
+}
+.ds-tag:is(.ds-tag--selected, [aria-pressed="true"]) { --glass-tint: var(--ds-accent-subtle); --glass-text: var(--ds-accent-text); }
+.ds-tag:is(.ds-tag--selected, [aria-pressed="true"]):hover { --glass-tint: color-mix(in srgb, var(--ds-accent-subtle), var(--ds-accent-solid) 15%); }
+.ds-status--success { --glass-tint: var(--ds-success-surface); --glass-text: var(--ds-success-text); }
+.ds-status--warning { --glass-tint: var(--ds-warning-surface); --glass-text: var(--ds-warning-text); }
+.ds-status--error { --glass-tint: var(--ds-error-surface); --glass-text: var(--ds-error-text); }
+.ds-status--info { --glass-tint: var(--ds-info-surface); --glass-text: var(--ds-info-text); }
+
+button.ds-tag:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 3px;
+}
+
+.ds-tag {
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .ds-tag { border: 1px solid ButtonText; }
+  .ds-status { border: 1px solid CanvasText; }
+}

@@ -1,24 +1,32 @@
-import { useState } from 'react';
-import { Button, Choice, DialogExample, Field, Panel, Status, Stepper, Tag } from './components.jsx';
+import { useCallback, useState } from 'react';
+import { Button, Card, Choice, Container, DialogExample, Field, Panel, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
+import { Toast } from './toast.jsx';
+import { ListPatternsDemo } from './list-patterns-demo.jsx';
+import { HeaderPatterns } from './header-pattern.jsx';
+import { StudentProfilePatterns } from './profile-patterns.jsx';
 import brandLogo from '../src/assets/logos/NewResumeLogo.svg';
+import { Icon } from './icons/index.jsx';
+import { lightBackgroundIcons, newIconNames, productIcons } from './icons/catalog.js';
+import './tokens.css';
 import './showcase.css';
-import './showcase-v2.css';
 
 const roles = { student: 'Студент', employer: 'Работодатель' };
 const groups = [
-  ['buttons', 'Кнопки'], ['fields', 'Поля и dropdown'], ['choices', 'Выбор и шаги'], ['patterns', 'Статусы и карточки'],
+  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['list-patterns', 'Вкладки и списки'], ['toasts', 'Уведомления'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
 ];
 const formats = [['', 'Не выбрано'], ['internship', 'Стажировка'], ['practice', 'Летняя практика'], ['project', 'Проект на семестр']];
 const cities = [['', 'Выберите город'], ['cheboksary', 'Чебоксары'], ['kazan', 'Казань'], ['moscow', 'Москва']];
 const steps = ['Кого вы ищете', 'Условия работы', 'Задачи и требования', 'Проверка'];
 const swatches = [
-  ['Фон', 'surface-page'], ['Панель', 'surface-panel'], ['Поле', 'surface-control'], ['Граница поля', 'border-control'],
+  ['Фон страницы', 'surface-page'], ['Панель', 'surface-panel'], ['Приподнятая поверхность', 'surface-raised'],
+  ['Пустое поле', 'surface-control'], ['Заполненное поле', 'surface-filled'], ['Граница поля', 'border-control'],
   ['Основной текст', 'text-primary'], ['Вторичный текст', 'text-secondary'],
-  ['Акцент', 'accent-solid'], ['Текст акцента', 'accent-text'], ['Подложка акцента', 'accent-subtle'],
-  ['Успех', 'success-text'], ['Ожидание', 'warning-text'], ['Ошибка', 'error-text'],
+  ['Недоступный текст', 'text-disabled'], ['Основное действие', 'action-primary'], ['Текст действия', 'text-on-primary'],
+  ['Акцент роли', 'accent-solid'], ['Текст акцента', 'accent-text'], ['Подложка акцента', 'accent-subtle'],
+  ['Успех', 'success-text'], ['Предупреждение', 'warning-text'], ['Ошибка', 'error-text'], ['Информация', 'info-text'],
 ];
 
-function RoleSample({ role, onView, selected, refined }) {
+function RoleSample({ role, onView, selected }) {
   const student = role === 'student';
   return (
     <article data-role={role} className="ds-role-sample">
@@ -30,69 +38,71 @@ function RoleSample({ role, onView, selected, refined }) {
         defaultValue={student ? 'cheboksary' : 'internship'} />
       <div className="ds-actions ds-sample-actions">
         <Choice switchStyle defaultChecked>{student ? 'Резюме видно' : 'Оплачивается'}</Choice>
-        <Button variant={refined ? 'secondary' : 'primary'} aria-pressed={refined ? selected : undefined}
-          aria-label={refined ? `Открыть компоненты: ${roles[role]}` : undefined} onClick={() => onView(role)}>
-          {refined ? 'К компонентам' : 'Смотреть компоненты'}
+        <Button variant="secondary" aria-pressed={selected}
+          aria-label={`Открыть компоненты: ${roles[role]}`} onClick={() => onView(role)}>
+          К компонентам
         </Button>
       </div>
     </article>
   );
 }
 
-function ActionsDemo({ refined }) {
+function ActionsDemo() {
   const [message, setMessage] = useState('');
   const examples = (
     <>
       <div><Button onClick={() => setMessage('Основная кнопка нажата')}>Продолжить</Button><p>Основная</p></div>
       <div><Button variant="secondary" onClick={() => setMessage('Дополнительная кнопка нажата')}>Сохранить</Button><p>Дополнительная</p></div>
+      <div><Button variant="outline" onClick={() => setMessage('Черновик сохранён')}>Сохранить черновик</Button><p>Контурная</p></div>
       <div><Button variant="ghost" onClick={() => setMessage('Кнопка «Назад» нажата')}>Назад</Button><p>Текстовая</p></div>
     </>
   );
   const states = (
     <>
-      <div><Button data-preview="hover" tabIndex={refined ? -1 : undefined} aria-disabled={refined || undefined}>Продолжить</Button><p>Наведение</p></div>
-      <div><Button data-preview="focus" tabIndex={refined ? -1 : undefined} aria-disabled={refined || undefined}>Продолжить</Button><p>Фокус</p></div>
-      <div><Button data-preview="pressed" tabIndex={refined ? -1 : undefined} aria-disabled={refined || undefined}>Продолжить</Button><p>Нажатие</p></div>
+      <div><Button data-preview="hover" tabIndex={-1} aria-disabled="true">Продолжить</Button><p>Наведение</p></div>
+      <div><Button data-preview="focus" tabIndex={-1} aria-disabled="true">Продолжить</Button><p>Фокус</p></div>
+      <div><Button data-preview="pressed" tabIndex={-1} aria-disabled="true">Продолжить</Button><p>Нажатие</p></div>
       <div><Button disabled>Продолжить</Button><p>Недоступна</p></div>
       <div><Button busy>Сохраняем</Button><p>Загрузка</p></div>
     </>
   );
   return (
     <Panel title="Кнопки" id="buttons">
-      {refined ? (
-        <div className="ds-button-board">
-          <div className="ds-spec-group"><h4>Варианты</h4><div className="ds-spec-grid">{examples}</div></div>
-          <div className="ds-spec-group"><h4>Состояния основной кнопки</h4><div className="ds-spec-grid">{states}</div></div>
-        </div>
-      ) : <div className="ds-spec-grid">{examples}{states}</div>}
+      <div className="ds-button-board">
+        <div className="ds-spec-group"><h4>Варианты</h4><div className="ds-spec-grid">{examples}</div></div>
+        <div className="ds-spec-group"><h4>Состояния основной кнопки</h4><div className="ds-spec-grid">{states}</div></div>
+      </div>
       <output className="ds-feedback">{message}</output>
     </Panel>
   );
 }
 
-function FieldsDemo({ refined }) {
+function FieldsDemo() {
+  const [studentCount, setStudentCount] = useState('1');
   return (
-    <Panel title="Поля и dropdown" id="fields">
+    <Panel title="Поля ввода и списки" id="fields">
       <div className="ds-spec-grid ds-fields-grid">
-        <Field label="Пустое" placeholder="Например, Анна" />
+        <Field label="Пустое" hint="Например, Анна" />
         <Field label="Заполненное" defaultValue="Анна" />
-        <Field label="Фокус" placeholder="Введите имя" data-preview="focus" />
+        <Field label="Фокус" data-preview="focus" />
         <Field label="Ошибка" type="email" defaultValue="anna@" error="Введите корректный адрес" />
         <Field label="Только чтение" type="email" value="anna@example.com" readOnly />
-        <Field label="Недоступно" placeholder="Должность" disabled />
-        <Field label="Telegram" prefix="@" placeholder="Имя пользователя" />
-        {!refined && <Field label="Формат сотрудничества" options={formats} defaultValue="" />}
+        <Field label="Недоступно" hint="Откроется после подтверждения профиля" disabled />
+        <Field label="Telegram" prefix="@" hint="Имя пользователя без @" />
+        <Field label="Задачи" rows={3} placeholder="Опишите задачи" required />
+        <Field label="Сколько студентов нужно" type="number" min={1} step={1} value={studentCount}
+          onChange={(event) => setStudentCount(event.target.value)} onStepValue={setStudentCount} />
+        <Field label="Название заявки" help="По умолчанию используются выбранные специальности." />
+        <Field label="Начало публикации" type="datetime-local" calendar />
       </div>
-      {refined && (
-        <div className="ds-spec-group">
-          <h4>Dropdown</h4>
-          <div className="ds-spec-grid ds-dropdown-grid">
-            <Field label="Формат сотрудничества" options={formats} defaultValue="" />
-            <Field label="Город · Выбран" options={cities} defaultValue="cheboksary" />
-            <Field label="Город · Недоступен" options={cities} defaultValue="" disabled />
-          </div>
+      <div className="ds-spec-group">
+        <h4>Выпадающие списки</h4>
+        <div className="ds-spec-grid ds-dropdown-grid">
+          <Field label="Формат сотрудничества" options={formats} defaultValue="" />
+          <Field label="Город · Выбран" options={cities} defaultValue="cheboksary" />
+          <Field label="Город · Недоступен" options={cities} defaultValue="cheboksary" hint="Город задан в профиле" disabled />
         </div>
-      )}
+      </div>
     </Panel>
   );
 }
@@ -102,6 +112,7 @@ function ChoicesDemo() {
   const [tags, setTags] = useState(['Дизайн']);
   const [query, setQuery] = useState('');
   const [step, setStep] = useState(0);
+  const [contract, setContract] = useState('labor');
   return (
     <Panel title="Выбор и навигация" id="choices">
       <div className="ds-pairs">
@@ -114,13 +125,18 @@ function ChoicesDemo() {
             <Choice type="radio" name="contract" defaultChecked>Трудовой договор</Choice>
             <Choice type="radio" name="contract">Самозанятость</Choice>
           </div>
-          <Choice switchStyle defaultChecked>Оплачивается</Choice>
+          <div className="ds-actions">
+            <Choice switchStyle defaultChecked>Оплачивается</Choice>
+            <Choice switchStyle>Удалённо</Choice>
+            <Choice switchStyle disabled>Недоступно</Choice>
+          </div>
         </div>
         <div className="ds-stack">
-          <Field label="Специальности и навыки" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск" />
-          <div className="ds-actions">
+          <label htmlFor="showcase-tag-search">Навыки</label>
+          <TagSearch id="showcase-tag-search" value={query}
+            onChange={(event) => setQuery(event.target.value)} placeholder="Найти навык">
             {tags.map(name => <Tag key={name} onRemove={() => setTags(tags.filter(tag => tag !== name))}>{name}</Tag>)}
-          </div>
+          </TagSearch>
           <div className="ds-actions">
             {names.filter(name => !tags.includes(name) && name.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).map(name => (
               <Tag key={name} onClick={() => { setTags([...tags, name]); setQuery(''); }}>{name}</Tag>
@@ -128,72 +144,129 @@ function ChoicesDemo() {
           </div>
         </div>
       </div>
+      <RadioFields label="Оформление" name="contract-fields" value={contract} onChange={setContract}
+        options={[['labor', 'Трудовой договор'], ['self-employed', 'Самозанятость / ИП'], ['other', 'Другое']]} />
       <Stepper steps={steps} current={step} onChange={setStep} />
+    </Panel>
+  );
+}
+
+function ToastDemo() {
+  const [notification, setNotification] = useState(null);
+  const dismiss = useCallback(() => setNotification(null), []);
+
+  return (
+    <Panel title="Всплывающие уведомления" id="toasts">
+      <div className="ds-actions">
+        <Button variant="secondary" onClick={() => setNotification({ message: 'Заявка закрыта', tone: 'success' })}>
+          Показать подтверждение
+        </Button>
+        <Button variant="secondary" onClick={() => setNotification({ message: 'Не удалось закрыть заявку', tone: 'error' })}>
+          Показать ошибку
+        </Button>
+      </div>
+      <Toast notification={notification} onDismiss={dismiss} />
     </Panel>
   );
 }
 
 function PatternsDemo() {
   return (
-    <Panel title="Статусы, карточки и диалоги" id="patterns">
-      <div className="ds-actions">
-        <Status tone="neutral">Черновик</Status>
-        <Status tone="success">Подтверждена</Status>
-        <Status tone="warning">Ждёт решения</Status>
-        <Status tone="error">Не удалось сохранить</Status>
-      </div>
-      <div className="ds-pairs">
-        <article className="ds-card">
-          <div className="ds-card-head"><span className="ds-avatar" aria-hidden="true">АП</span><div><h3>Анна Павлова</h3><span>Чебоксары</span></div></div>
-          <p>Карточка работодателя</p>
-        </article>
-        <article className="ds-card">
-          <h3>Дизайнер интерфейсов</h3>
-          <p>Стажировка · Удалённо</p>
-          <div className="ds-actions"><Tag>Figma</Tag><Tag>Дизайн</Tag></div>
-        </article>
-      </div>
-      <DialogExample />
+    <>
+      <Panel title="Статусы и диалоги" id="patterns">
+        <div className="ds-actions">
+          <Status>Черновик</Status>
+          <Status tone="success">Подтверждена</Status>
+          <Status tone="warning">Ждёт решения</Status>
+          <Status tone="error">Не удалось сохранить</Status>
+          <Status tone="info">На модерации</Status>
+        </div>
+        <DialogExample />
+      </Panel>
+      <Panel title="Карточки и контейнеры">
+        <div className="ds-tile-grid">
+          <Card>
+            <div className="ds-card-head">
+              <Icon name="partner-avatar" source="product" size={48} />
+              <div><h4>Анна Павлова</h4><p>Работодатель · Чебоксары</p></div>
+            </div>
+            <p>Профиль работодателя</p>
+          </Card>
+          <Card variant="accent">
+            <div className="ds-card-head"><Icon name="briefcase" /><h4>Дизайнер интерфейсов</h4></div>
+            <p>Стажировка · Удалённо</p>
+            <div className="ds-actions"><Tag>Figma</Tag><Tag>Дизайн</Tag></div>
+          </Card>
+          <Card variant="raised">
+            <div className="ds-card-head"><Icon name="draft" /><h4>Заявка на стажировку</h4></div>
+            <p>Обновлена сегодня</p>
+            <div><Status>Черновик</Status></div>
+          </Card>
+        </div>
+        <div className="ds-tile-grid">
+          <Container><h4>Плоский</h4><p>Группирует поля или текст на общей поверхности.</p></Container>
+          <Container variant="inset"><h4>Вложенный</h4><p>Отделяет настройки или дополнительную информацию внутри секции.</p></Container>
+          <Container variant="raised"><h4>Приподнятый</h4><p>Выделяет самостоятельный блок среди соседних.</p></Container>
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+function IconsDemo() {
+  const groups = [
+    { title: 'Новые иконки', source: 'new', names: newIconNames },
+    { title: 'Иконки продукта', source: 'product', names: Object.keys(productIcons).sort() },
+  ];
+  return (
+    <Panel title="Иконки" id="icons">
+      {groups.map(({ title, source, names }) => (
+        <div className="ds-spec-group" key={source}>
+          <h4>{title}</h4>
+          <ul className="ds-icons">
+            {names.map(name => (
+              <li key={name}>
+                <span className="ds-icon-preview" data-light={source === 'product' && lightBackgroundIcons.has(name) || undefined}>
+                  <Icon name={name} source={source} size={24} />
+                </span>
+                <code>{name}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </Panel>
   );
 }
 
 export default function App() {
-  const version = new URLSearchParams(location.search).get('v') === '1' ? '1' : '2';
-  const refined = version === '2';
   const [role, setRole] = useState('employer');
-  const versionLink = (next) => `?v=${next}`;
   function showRole(nextRole) {
     setRole(nextRole);
     document.getElementById('components')?.scrollIntoView();
     document.getElementById('gallery-title')?.focus({ preventScroll: true });
   }
   return (
-    <div className="ds" data-role={role} data-version={version}>
+    <div className="ds" data-role={role}>
       <header className="ds-header">
         <div>
           <span className="ds-brand">
-            {refined && <img src={brandLogo} width="46" height="18" alt="" />}
+            <img src={brandLogo} width="46" height="18" alt="" />
             Сингулярити Резюме
           </span>
           <nav aria-label="Разделы дизайн-системы">
             <a href="#components">Компоненты</a>
             <a href="#foundations">Основы</a>
-          </nav>
-          <nav className="ds-versions" aria-label="Версии витрины">
-            <a href={versionLink('1')} data-version-link="one" aria-current={!refined ? 'page' : undefined} aria-label="V1 · исходная версия">V1</a>
-            <a href={versionLink('2')} data-version-link="two" aria-current={refined ? 'page' : undefined} aria-label="V2 · обновлённая версия">V2</a>
+            <a href="?preview=resume">Резюме студента</a>
           </nav>
         </div>
       </header>
       <main>
         <section className="ds-intro">
           <h1>Дизайн-система</h1>
-          <p>{refined
-            ? 'Кабинеты студента и работодателя используют общие компоненты с разными акцентами.'
-            : 'Общие компоненты на основе формы заявки и настроек аккаунта. Две роли отличаются акцентом.'}</p>
+          <p>Кабинеты студента и работодателя используют общие компоненты с разными акцентами.</p>
           <div className="ds-pairs">
-            {Object.keys(roles).map(item => <RoleSample key={item} role={item} onView={showRole} selected={role === item} refined={refined} />)}
+            {Object.keys(roles).map(item => <RoleSample key={item} role={item} onView={showRole} selected={role === item} />)}
           </div>
         </section>
         <section className="ds-gallery" id="components" aria-labelledby="gallery-title">
@@ -209,15 +282,18 @@ export default function App() {
               ))}
             </fieldset>
           </header>
-          {refined && (
-            <nav className="ds-group-nav" aria-label="Группы компонентов">
-              {groups.map(([id, title]) => <a key={id} href={`#${id}`}>{title}</a>)}
-            </nav>
-          )}
-          <ActionsDemo refined={refined} />
-          <FieldsDemo refined={refined} />
+          <nav className="ds-group-nav" aria-label="Группы компонентов">
+            {groups.map(([id, title]) => <a key={id} href={`#${id}`}>{title}</a>)}
+          </nav>
+          <ActionsDemo />
+          <FieldsDemo />
           <ChoicesDemo />
           <PatternsDemo />
+          <ListPatternsDemo />
+          <ToastDemo />
+          <HeaderPatterns />
+          <StudentProfilePatterns />
+          <IconsDemo />
         </section>
         <section id="foundations" className="ds-gallery" aria-labelledby="foundations-title">
           <h2 id="foundations-title">Основы</h2>
@@ -230,7 +306,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <p className="ds-note">Белый для основного действия. Акцент роли для выбора, фокуса и прогресса. Цвета статусов одинаковы для обеих ролей.</p>
+            <p className="ds-note">Фон, текст, действия и обратная связь используют токены по назначению. Розовый и синий акценты переключаются по роли. Цвета статусов общие.</p>
           </Panel>
           <Panel title="Типографика и размеры">
             <div className="ds-pairs">
@@ -241,7 +317,8 @@ export default function App() {
               </div>
               <dl className="ds-size-list">
                 <dt>Базовые отступы</dt><dd>4, 8, 12, 16, 24, 32 px</dd>
-                <dt>Высота основных контролов</dt><dd>44 px</dd>
+                <dt>Основная кнопка</dt><dd>46 px высота · 32 px по бокам</dd>
+                <dt>Поля</dt><dd>44 px</dd>
                 <dt>Радиусы поля, кнопки и панели</dt><dd>8, 12, 24 px</dd>
               </dl>
             </div>

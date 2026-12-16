@@ -18,7 +18,7 @@ const EyeOffIcon = () => (
     </svg>
 );
 
-const LoginModal = ({ onClose, onSuccess, onRegisterClick, onForgotClick }) => {
+const LoginModal = ({ onClose, onRegisterClick, onForgotClick }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -51,10 +51,7 @@ const LoginModal = ({ onClose, onSuccess, onRegisterClick, onForgotClick }) => {
         setLoading(true);
         try {
             await login(trimmedUsername, nextPassword);
-            setTimeout(() => {
-                setLoading(false);
-                onSuccess();
-            }, 100);
+            setLoading(false);
         } catch (err) {
             const message =
                 (err && err.message && String(err.message).trim()) ||

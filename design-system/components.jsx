@@ -1,72 +1,179 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import selectArrow from '../src/assets/icons/resume-select-arrow.svg';
+import { Icon } from './icons/index.jsx';
+import searchIcon from '../src/assets/icons/searchIcon.svg';
+import './tokens.css';
+import './components.css';
+import './tags.css';
+import './tag-search.css';
 
-export function Button({ children, variant = 'primary', busy = false, disabled, ...props }) {
+export function Button({ as: Element = 'button', children, variant = 'primary', className = '', busy = false, disabled, ...props }) {
+  const buttonProps = Element === 'button' ? { type: 'button', disabled: disabled || busy } : {};
   return (
-    <button type="button" className={`ds-button ds-button--${variant}`} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
+    <Element className={`ds-button ds-button--${variant} ${className}`} aria-busy={busy || undefined} {...buttonProps} {...props}>
       {busy && <span className="ds-spinner" aria-hidden="true" />}
       {children}
-    </button>
+    </Element>
   );
 }
 
-export function Field({ label, hint, error, prefix, options, disabled, readOnly, ...props }) {
-  const id = useId();
+function FieldHelp({ id, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="ds-field-help"
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setOpen(true); }}
+      onPointerLeave={() => setOpen(false)}>
+      <button type="button" className="ds-field-help-button" aria-label="Подсказка к полю" aria-describedby={id}
+        onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}>
+        <Icon name="info" size={18} />
+      </button>
+      <span className="ds-field-tooltip" id={id} role="tooltip" hidden={!open}>{children}</span>
+    </span>
+  );
+}
+
+export function Field({ id, label, hideLabel = false, variant = 'default', hint, help, error, prefix, options, disabled, readOnly, required, rows, onStepValue, calendar = false, ...props }) {
+  const generatedId = useId();
+  const inputRef = useRef(null);
+  const fieldId = id ?? generatedId;
+  const locked = disabled || readOnly;
+  const hasCalendar = calendar && !locked && typeof HTMLInputElement !== 'undefined'
+    && typeof HTMLInputElement.prototype.showPicker === 'function';
+  const hasStepper = !options && !rows && props.type === 'number' && Boolean(onStepValue);
+  const note = hint || (disabled ? 'Недоступно' : readOnly ? 'Только для чтения' : undefined);
   const inputProps = {
-    id, disabled, 'aria-invalid': error ? true : undefined,
-    'aria-describedby': hint || error ? `${id}-note` : undefined,
+    id: fieldId,
+    disabled,
+    required,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': [hint || (!error && note) ? `${fieldId}-note` : null, error ? `${fieldId}-error` : null, help ? `${fieldId}-help` : null].filter(Boolean).join(' ') || undefined,
     ...props,
   };
+  function stepNumber(direction) {
+    const input = inputRef.current;
+    const candidate = input.cloneNode();
+    candidate.value = input.value;
+    if (direction === 1) candidate.stepUp();
+    else candidate.stepDown();
+    if (candidate.value !== input.value) onStepValue(candidate.value);
+  }
+
   return (
-    <div className="ds-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="ds-control">
+    <div className="ds-field" data-disabled={disabled || undefined}>
+      <div className="ds-field-heading">
+        <label htmlFor={fieldId} className={hideLabel ? 'ds-field-label--hidden' : undefined}>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</label>
+        {help && <FieldHelp id={`${fieldId}-help`}>{help}</FieldHelp>}
+      </div>
+      <div className="ds-control" data-variant={variant} data-locked={locked || undefined} data-stepper={hasStepper || undefined} data-calendar={hasCalendar || undefined}>
         {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
         {options ? (
-          <>
-            <select {...inputProps}>
-              {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
-            </select>
-            <img className="ds-select-arrow" src={selectArrow} alt="" />
-          </>
-        ) : <input {...inputProps} readOnly={readOnly} />}
+          <select {...inputProps}>
+            {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+          </select>
+        ) : rows ? (
+          <textarea placeholder=" " {...inputProps} rows={rows} readOnly={readOnly} />
+        ) : <input placeholder={disabled ? '—' : ' '} {...inputProps} ref={hasStepper || hasCalendar ? inputRef : undefined} readOnly={readOnly} />}
+        {locked
+          ? <Icon name={disabled ? 'lock' : 'eye'} className="ds-field-icon" size={18} />
+          : options && <img className="ds-field-icon ds-select-arrow" src={selectArrow} alt="" />}
+        {hasCalendar && (
+          <button type="button" className="ds-calendar-trigger" aria-label={`Открыть календарь: ${label}`}
+            onClick={() => inputRef.current.showPicker()}>
+            <Icon name="calendar" source="product" size={16} />
+          </button>
+        )}
+        {hasStepper && !locked && (
+          <span className="ds-number-buttons">
+            <button type="button" aria-label={`Увеличить значение: ${label}`} onClick={() => stepNumber(1)} />
+            <button type="button" aria-label={`Уменьшить значение: ${label}`} onClick={() => stepNumber(-1)} />
+          </span>
+        )}
       </div>
-      {(error || hint) && <span id={`${id}-note`} className={error ? 'ds-field-error' : ''}>{error || hint}</span>}
+      {note && (!error || hint) && <span id={`${fieldId}-note`} className="ds-field-note">{note}</span>}
+      {error && <span id={`${fieldId}-error`} className="ds-field-error"><Icon name="warning" size={16} />{error}</span>}
+    </div>
+  );
+}
+
+export function TagSearch({ children, ref, ...inputProps }) {
+  return (
+    <div className="ds-tag-search" data-invalid={inputProps['aria-invalid'] || undefined}>
+      <img src={searchIcon} width={16} height={16} alt="" />
+      {children}
+      <input {...inputProps} ref={ref} type="search" autoComplete="off" />
     </div>
   );
 }
 
 export function Tag({ children, selected, onClick, onRemove }) {
   if (onRemove) {
-    return <button type="button" className="ds-tag ds-tag--selected" onClick={onRemove} aria-label={`Убрать «${children}»`}>{children}<span aria-hidden="true">×</span></button>;
+    return (
+      <button type="button" className="ds-tag ds-tag--selected" onClick={onRemove} aria-label={`Убрать «${children}»`}>
+        {children}<Icon name="close" size={16} />
+      </button>
+    );
   }
   if (onClick) {
-    return <button type="button" className="ds-tag" aria-pressed={selected} onClick={onClick}>{children}</button>;
+    return (
+      <button type="button" className="ds-tag" aria-pressed={selected} onClick={onClick}>
+        {selected && <Icon name="check" size={16} />}{children}
+      </button>
+    );
   }
   return <span className="ds-tag">{children}</span>;
 }
 
-export function Status({ tone, children }) {
-  return <span className={`ds-status ds-status--${tone}`}>{children}</span>;
+const statusIcons = { neutral: 'draft', success: 'check', warning: 'clock', error: 'warning', info: 'info' };
+
+export function Status({ tone = 'neutral', icon = statusIcons[tone], children }) {
+  return (
+    <span className={`ds-status ds-status--${tone}`}>
+      {icon && <Icon name={icon} size={16} />}{children}
+    </span>
+  );
 }
 
 export function Choice({ children, type = 'checkbox', switchStyle = false, ...props }) {
   return (
     <label className={`ds-choice${switchStyle ? ' ds-choice--switch' : ''}`}>
       <input type={type} role={switchStyle ? 'switch' : undefined} {...props} />
-      {switchStyle && <span className="ds-switch-track" aria-hidden="true" />}
+      {switchStyle && (
+        <span className="ds-switch-track" aria-hidden="true">
+          <span className="ds-switch-thumb" />
+        </span>
+      )}
       {children}
     </label>
   );
 }
 
-export function Stepper({ steps, current, onChange }) {
+export function RadioFields({ id, label, name, options, value, onChange, required, error }) {
+  const generatedId = useId();
+  const groupId = id ?? generatedId;
+  const errorId = error ? `${groupId}-error` : undefined;
+  return (
+    <fieldset className="ds-radio-fields" aria-invalid={error ? true : undefined} aria-describedby={errorId}>
+      <legend>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</legend>
+      <div className="ds-radio-fields-options">
+        {options.map(([option, text], index) => (
+          <Choice key={option} id={index === 0 ? groupId : undefined} type="radio" name={name} value={option} checked={value === option} required={required}
+            onChange={() => onChange(option)}>{text}</Choice>
+        ))}
+      </div>
+      {error && <p id={errorId} className="ds-field-error"><Icon name="warning" size={16} />{error}</p>}
+    </fieldset>
+  );
+}
+
+export function Stepper({ steps, current, onChange, maxReachable = steps.length - 1, disabled = false }) {
   return (
     <nav className="ds-stepper" aria-label="Шаги формы">
       <div>
         {steps.map((label, index) => (
           <button type="button" key={label} data-complete={index <= current} aria-current={index === current ? 'step' : undefined}
-            aria-label={`Шаг ${index + 1}. ${label}`} onClick={() => onChange(index)}>
+            aria-label={`Шаг ${index + 1}. ${label}`} disabled={disabled || index > maxReachable}
+            onClick={() => { if (index !== current) onChange(index); }}>
             <span className="ds-step-tooltip" aria-hidden="true">{`${index + 1}. ${label}`}</span>
           </button>
         ))}
@@ -80,6 +187,14 @@ export function Panel({ title, id, children }) {
   return <section className="ds-panel" id={id}><h3>{title}</h3>{children}</section>;
 }
 
+export function Card({ variant = 'standard', className = '', children, ...props }) {
+  return <article className={`ds-card ds-card--${variant} ${className}`} {...props}>{children}</article>;
+}
+
+export function Container({ variant = 'flat', children }) {
+  return <div className={`ds-container ds-container--${variant}`}>{children}</div>;
+}
+
 export function DialogExample() {
   const ref = useRef(null);
   const id = useId();
@@ -89,7 +204,7 @@ export function DialogExample() {
       <dialog ref={ref} className="ds-dialog" aria-labelledby={id}>
         <form method="dialog">
           <h3 id={id}>Изменить почту</h3>
-          <Field label="Новая электронная почта" type="email" placeholder="name@example.com" autoComplete="off" />
+          <Field label="Новая электронная почта" type="email" hint="Например, name@example.com" autoComplete="email" />
           <div className="ds-actions">
             <Button type="submit" variant="secondary" formNoValidate>Отмена</Button>
             <Button type="submit">Готово</Button>

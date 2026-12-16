@@ -4,7 +4,7 @@ import Header from '../components/header/Header.jsx';
 import convertImg from '../assets/other/convert.jpg';
 import resumatorImg from '../assets/other/resumator.jpg';
 import { API_BASE_URL } from '../config/api.js';
-import { getStoredRole } from '../services/authApi.js';
+import { useSession } from '../components/auth/sessionContext.js';
 import './careerCenter.css';
 
 const careerVideoUrl = `${API_BASE_URL}student/career-video`;
@@ -16,8 +16,10 @@ const careerVideoUrl = `${API_BASE_URL}student/career-video`;
 const CareerVideo = () => {
     const [state, setState] = useState('loading');
 
+    const { role } = useSession();
+
     useEffect(() => {
-        if (getStoredRole() !== 'STUDENT') {
+        if (role !== 'STUDENT') {
             setState('missing');
             return undefined;
         }
@@ -50,7 +52,7 @@ const CareerVideo = () => {
             cancelled = true;
             controller.abort();
         };
-    }, []);
+    }, [role]);
 
     if (state === 'loading' || state === 'missing') return null;
 

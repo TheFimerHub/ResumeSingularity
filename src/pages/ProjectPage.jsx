@@ -92,7 +92,7 @@ const ProjectPage = () => {
 
     return (
         <div className="catalog">
-            <Header />
+            <Header designSystem />
             <main className="catalog__main">
                 <p><Link className="catalog__back" to="/projects">К проектам</Link></p>
 

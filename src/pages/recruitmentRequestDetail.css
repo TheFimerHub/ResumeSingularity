@@ -1,0 +1,80 @@
+.requestDetail__main {
+    display: grid;
+    gap: var(--ds-space-lg);
+    width: min(1080px, calc(100% - 48px));
+    margin-inline: auto;
+    padding-block: var(--ds-space-xl) calc(var(--ds-space-2xl) + env(safe-area-inset-bottom));
+}
+
+.requestDetail__main > .requestDetail__back {
+    justify-self: start;
+    padding-inline: var(--ds-space-sm);
+}
+
+.requestDetail__actions,
+.requestDetail__sectionHeading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-sm);
+}
+
+.requestDetail__sectionHeading {
+    justify-content: space-between;
+}
+
+.requestDetail__support {
+    gap: var(--ds-space-md);
+    min-width: 0;
+    padding: var(--ds-space-xl);
+    border-radius: var(--ds-radius-panel);
+}
+
+.requestDetail__main h2,
+.requestDetail__main p {
+    margin: 0;
+}
+
+.requestDetail__support h2 {
+    font: var(--ds-font-heading);
+}
+
+.requestDetail__feedback {
+    display: grid;
+    gap: var(--ds-space-sm);
+}
+
+.requestDetail__feedback .ds-button,
+.requestDetail__responseStatus {
+    justify-self: start;
+}
+
+.requestDetail__main .requestDetail__error { color: var(--ds-error-text); }
+.requestDetail__notice { color: var(--ds-success-text); }
+
+@media (min-width: 966px) {
+    .requestsList__responseTable[data-single-request] th:nth-child(2) { width: 155px; }
+    .requestsList__responseTable[data-single-request] th:nth-child(3) { width: 125px; }
+    .requestsList__responseTable[data-single-request] th:last-child { width: 280px; }
+}
+
+@media (max-width: 965px) {
+    .requestsList__responseTable[data-single-request] .requestsList__responseRow {
+        grid-template-areas: "student status" "date date" "actions actions";
+    }
+
+    .requestsList__responseTable[data-single-request] .requestsList__responseDate {
+        text-align: start;
+    }
+}
+
+@media (max-width: 540px) {
+    .requestDetail__main { width: calc(100% - 32px); }
+    .requestDetail__support { padding: var(--ds-space-lg); }
+}
+
+@media (max-width: 440px) {
+    .requestsList__responseTable[data-single-request] .requestsList__responseRow {
+        grid-template-areas: "student student" "status date" "actions actions";
+    }
+}

@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import menuIcon from '../../../assets/icons/request-menu.svg';
 import { Link } from 'react-router-dom';
-import {
-    LocationIcon,
-    UsersIcon,
-} from './icons.jsx';
+import { Button, Card, Status } from '../../../../design-system/components.jsx';
+import { CountBadge, ActionMenu } from '../../../../design-system/list-patterns.jsx';
+import { Icon } from '../../../../design-system/icons/index.jsx';
+import { LocationIcon, UsersIcon } from './icons.jsx';
 import {
     deadlineText,
     requestCity,
@@ -14,127 +12,82 @@ import {
     studentsText,
 } from './requestUtils.js';
 
+const responsesMessages = {
+    loading: 'Загружаем отклики…',
+    skipped: 'Отклики не загружены',
+    error: 'Отклики недоступны',
+    ok: 'Нет откликов',
+};
+
 const RequestCard = ({
     request,
-    specialities = [],
-    cities = [],
-    responsesCount = 0,
-    responsesState,
+    specialities,
+    cities,
+    responsesCount,
+    newResponsesCount,
+    responsesState = 'loading',
     onOpenResponses,
-    onArchive,
     onClose,
-    archiving = false,
+    closing,
 }) => {
-    const [menuOpen, setMenuOpen] = useState(false);
-    const menuRoot = useRef(null);
-    const menuButton = useRef(null);
-    useEffect(() => {
-        if (!menuOpen) return;
-        function closeOutside(event) {
-            if (!menuRoot.current?.contains(event.target)) setMenuOpen(false);
-        }
-        function escape(event) {
-            if (event.key === 'Escape') {
-                setMenuOpen(false);
-                menuButton.current?.focus();
-            }
-        }
-        document.addEventListener('pointerdown', closeOutside);
-        document.addEventListener('keydown', escape);
-        return () => {
-            document.removeEventListener('pointerdown', closeOutside);
-            document.removeEventListener('keydown', escape);
-        };
-    }, [menuOpen]);
-    const status = requestStatusMeta(request?.status);
-    const canArchive = request?.status === 'OPEN' || request?.status === 'CLOSED';
+    const { id, status: requestStatus } = request;
+    const status = requestStatusMeta(requestStatus);
     const title = requestTitle(request, specialities);
-    const responsesKnown = responsesState === 'ok';
-    const responsesFailed = responsesState === 'error';
-    const responsesSkipped = responsesState === 'skipped';
+    const requestPath = `/recruitment-requests/${encodeURIComponent(String(id))}`;
+    const isDraft = requestStatus === 'DRAFT';
+    const canEdit = isDraft || requestStatus === 'OPEN';
+    const hasResponses = responsesState === 'ok' && responsesCount > 0;
 
     return (
-        <article className="requestsPage__card" data-status={request?.status || ''}>
-            <div className="requestsPage__cardTop">
-                <span className="requestsPage__kind">{requestKind(request)}</span>
-                <span className={`requestsPage__status requestsPage__status--${status.tone}`}>
-                    {status.label}
-                </span>
+        <Card className="requestsList__card">
+            <div className="requestsList__cardHead">
+                <span className="requestsList__muted">{requestKind(request)}</span>
+                <Status tone={status.tone} icon={status.icon}>{status.label}</Status>
             </div>
 
-            <div className="requestsPage__cardBody">
-                <h2 className="requestsPage__cardTitle">
-                    <Link to={`/recruitment-requests/${encodeURIComponent(String(request.id))}`}>{title}</Link>
-                </h2>
-                <div className="requestsPage__meta">
-                    <span>
-                        <LocationIcon />
-                        {requestCity(request, cities)}
-                    </span>
-                    <span>
-                        <UsersIcon />
-                        {studentsText(request)}
-                    </span>
-                    {request?.status !== 'DRAFT' && <span>{deadlineText(request)}</span>}
-                </div>
+            <div className="requestsList__cardBody">
+                <h2><Link className="requestsList__titleLink" to={requestPath}>{title}</Link></h2>
+                <ul className="requestsList__meta">
+                    <li><LocationIcon />{requestCity(request, cities)}</li>
+                    <li><UsersIcon />{studentsText(request)}</li>
+                    {!isDraft && <li>{deadlineText(request)}</li>}
+                </ul>
             </div>
 
-            <div className="requestsPage__cardBottom">
-                {request?.status === 'DRAFT' ? <span /> : responsesSkipped ? (
-                    <span className="requestsPage__responsesLink is-muted">
-                        <span className="requestsPage__inboxIcon" aria-hidden="true" />
-                        Отклики не загружены
-                    </span>
-                ) : responsesFailed ? (
-                    <span className="requestsPage__responsesLink is-muted" title="Не удалось загрузить отклики по заявке">
-                        <span className="requestsPage__inboxIcon" aria-hidden="true" />
-                        Отклики недоступны
-                    </span>
-                ) : responsesKnown && responsesCount === 0 ? (
-                    <span className="requestsPage__responsesLink is-muted">
-                        <span className="requestsPage__inboxIcon" aria-hidden="true" />
-                        Нет откликов
-                    </span>
-                ) : !responsesKnown ? (
-                    <span className="requestsPage__responsesLink is-muted">Загружаем отклики…</span>
-                ) : (
-                    <button
-                        type="button"
-                        className="requestsPage__responsesLink"
-                        onClick={() => onOpenResponses?.(request)}
-                    >
-                        <span className="requestsPage__inboxIcon" aria-hidden="true" />
-                        Смотреть отклики
-                        <span className="requestsPage__pillCount">{responsesCount}</span>
-                    </button>
+            <div className="requestsList__cardFooter">
+                {isDraft && (
+                    <Button as={Link} to={`${requestPath}?edit=1`} variant="ghost" className="requestsList__responsesButton">
+                        <Icon name="edit" source="product" size={16} />
+                        Редактировать
+                    </Button>
                 )}
+                {!isDraft && (hasResponses ? (
+                    <Button variant="ghost" className="requestsList__responsesButton" onClick={() => onOpenResponses(request)}>
+                        <Icon name="request-inbox" source="product" />
+                        <span>Смотреть отклики ({responsesCount})</span>
+                        {newResponsesCount > 0 && <CountBadge>+{newResponsesCount}</CountBadge>}
+                    </Button>
+                ) : (
+                    <span className="requestsList__responseMessage">{responsesMessages[responsesState]}</span>
+                ))}
 
-                <div className="requestsPage__cardActions" ref={menuRoot}
-                    onBlur={(event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
-                    }}>
-                    <button type="button" className="requestsPage__mini" ref={menuButton}
-                        aria-label={`Действия с заявкой «${title}»`} aria-expanded={menuOpen}
-                        disabled={archiving} onClick={() => setMenuOpen(!menuOpen)}>
-                        <img src={menuIcon} width={20} height={20} alt="" />
-                    </button>
-                    {menuOpen && <div className="requestsPage__cardMenu">
-                        <Link to={`/recruitment-requests/${encodeURIComponent(String(request.id))}`}>
-                            {request.status === 'ARCHIVED' ? 'Открыть заявку' : 'Редактировать'}
-                        </Link>
-                        {request.status === 'OPEN' && <button type="button" disabled={archiving}
-                            onClick={() => { setMenuOpen(false); onClose?.(request); }}>
-                            Закрыть заявку
-                        </button>}
-                        <button type="button" disabled title="Удаление пока не поддерживается API">Удалить навсегда</button>
-                        {canArchive && <button type="button" disabled={archiving}
-                            onClick={() => { setMenuOpen(false); onArchive?.(request); }}>
-                            В архив
-                        </button>}
-                    </div>}
-                </div>
+                <ActionMenu label={`Действия с заявкой «${title}»`} disabled={closing}>
+                    {(closeMenu) => (
+                        <>
+                            <Link to={canEdit ? `${requestPath}?edit=1` : requestPath}>
+                                {canEdit ? 'Редактировать' : 'Открыть заявку'}
+                            </Link>
+                            {requestStatus === 'OPEN' && (
+                                <button type="button" onClick={() => { closeMenu(); onClose(request); }}>
+                                    Закрыть заявку
+                                </button>
+                            )}
+                            <button type="button" disabled title="Удаление пока не поддерживается API">Удалить навсегда</button>
+                        </>
+                    )}
+                </ActionMenu>
             </div>
-        </article>
+        </Card>
     );
 };
 

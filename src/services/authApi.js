@@ -12,7 +12,9 @@ import {
 } from '../utils/debug109.js';
 import { isPatchResponseEmpty, mergeAuthPatch } from '../utils/release109Logic.js';
 
-const AUTH_FLAG_KEY = 'isAuthenticated';
+import { createSessionStore } from './sessionStore.js';
+
+export const SESSION_SYNC_KEY = 'resume:session-sync';
 /** Пока студент не подтвердил почту, /registration не должен сбрасывать его из‑за cookie. */
 export const EMAIL_CONFIRMATION_PENDING_KEY = 'resume:email-confirmation-pending';
 export const EMAIL_CONFIRMATION_EMAIL_KEY = 'resume:email-confirmation-email';
@@ -20,18 +22,11 @@ export const REGISTRATION_USERNAME_KEY = 'resume:registration-username';
 export const REGISTRATION_TEMP_PASSWORD_KEY = 'resume:registration-temp-password';
 /** Роль незавершённой регистрации: student | recruiter — спрашивать «продолжить?» только при повторном выборе той же. */
 export const REGISTRATION_PENDING_ROLE_KEY = 'resume:registration-pending-role';
-/** Логин с последнего входа — для UI чатов (сравнение с authorUsername). */
-export const AUTH_USERNAME_KEY = 'resumeAuthUsername';
-/** Роль из GET /auth/me — ADMIN | STUDENT | RECRUITER | … */
-export const AUTH_ROLE_KEY = 'resumeAuthRole';
-/** UUID пользователя из GET /auth/me */
-export const AUTH_USER_ID_KEY = 'resumeAuthUserId';
-/** accountStatus: PENDING_APPROVAL | APPROVED | REJECTED */
-export const AUTH_ACCOUNT_STATUS_KEY = 'resumeAuthAccountStatus';
-/** emailVerified из GET /auth/me */
-export const AUTH_EMAIL_VERIFIED_KEY = 'resumeAuthEmailVerified';
-
-let refreshInFlight = null;
+const AUTH_ROLE_KEY = 'resumeAuthRole';
+const LEGACY_SESSION_KEYS = [
+    'isAuthenticated', 'isAuthenticated_time', 'resumeAuthUsername', AUTH_ROLE_KEY,
+    'resumeAuthUserId', 'resumeAuthAccountStatus', 'resumeAuthEmailVerified',
+];
 
 const DEBUG_ID_FIELDS = [
     'id', 'userId', 'cardId', 'recruiterId', 'studentId', 'requestId', 'responseId',
@@ -41,23 +36,12 @@ const DEBUG_AUTH_PRESENT_FIELDS = [
 ];
 const DEBUG_AUTH_FLAG_FIELDS = ['role', 'accountStatus', 'emailVerified'];
 
-/** Кастомное событие об изменении состояния авторизации в этой вкладке. */
-export const AUTH_CHANGE_EVENT = 'resume:auth-change';
-
-const notifyAuthChange = () => {
-    if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
-    }
-};
-
 const normalizeRole = (raw) => {
     const value = String(raw || '').trim().toUpperCase().replace(/^ROLE_/, '');
     return value || null;
 };
 
 const isAdminRole = (role) => normalizeRole(role) === 'ADMIN';
-
-export const isAdminSession = () => isAdminRole(localStorage.getItem(AUTH_ROLE_KEY));
 
 const extractRoleFromMe = (me) => {
     if (!me || typeof me !== 'object') return null;
@@ -77,64 +61,30 @@ const extractRoleFromMe = (me) => {
     return null;
 };
 
-const setStoredRole = (role) => {
-    const normalized = normalizeRole(role);
-    if (normalized) {
-        localStorage.setItem(AUTH_ROLE_KEY, normalized);
+const clearSessionCache = () => {
+    try {
+        LEGACY_SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+    } catch {
+        // Session verification also works with storage disabled.
     }
 };
 
-const clearStoredSessionProfile = () => {
-    localStorage.removeItem(AUTH_USER_ID_KEY);
-    localStorage.removeItem(AUTH_ACCOUNT_STATUS_KEY);
-    localStorage.removeItem(AUTH_EMAIL_VERIFIED_KEY);
+const publishSessionChange = (kind) => {
+    try {
+        localStorage.setItem(SESSION_SYNC_KEY, JSON.stringify({ kind, nonce: Math.random() }));
+    } catch {
+        // Cross-tab notifications are optional when storage is disabled.
+    }
 };
 
-/** Кэш полей AuthMeDTO после GET /auth/me. */
-export const applyAuthMeToStorage = (me, { notify = true } = {}) => {
-    if (!me || typeof me !== 'object') return;
+const sessionSignal = (signal) => AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+
+const normalizeAuthMe = (me) => {
     const role = extractRoleFromMe(me);
-    if (role) setStoredRole(role);
-    if (me.id != null && String(me.id).trim()) {
-        localStorage.setItem(AUTH_USER_ID_KEY, String(me.id).trim());
-    }
-    if (me.username != null && String(me.username).trim()) {
-        localStorage.setItem(AUTH_USERNAME_KEY, String(me.username).trim());
-    }
-    if (me.accountStatus != null && String(me.accountStatus).trim()) {
-        localStorage.setItem(
-            AUTH_ACCOUNT_STATUS_KEY,
-            String(me.accountStatus).trim().toUpperCase(),
-        );
-    }
-    if (typeof me.emailVerified === 'boolean') {
-        localStorage.setItem(AUTH_EMAIL_VERIFIED_KEY, me.emailVerified ? '1' : '0');
-    }
-    if (notify) notifyAuthChange();
+    return role ? { ...me, role } : null;
 };
 
-export const getStoredAccountStatus = () =>
-    String(localStorage.getItem(AUTH_ACCOUNT_STATUS_KEY) || '').toUpperCase() || null;
-
-export const getStoredEmailVerified = () => {
-    const raw = localStorage.getItem(AUTH_EMAIL_VERIFIED_KEY);
-    if (raw === '1') return true;
-    if (raw === '0') return false;
-    return null;
-};
-
-export const getStoredUserId = () => localStorage.getItem(AUTH_USER_ID_KEY) || null;
-
-export const getStoredRole = () => normalizeRole(localStorage.getItem(AUTH_ROLE_KEY));
-
-const readStoredAuthProfile = () => ({
-    id: getStoredUserId() || undefined,
-    username: localStorage.getItem(AUTH_USERNAME_KEY) || undefined,
-    accountStatus: getStoredAccountStatus() || undefined,
-    emailVerified: getStoredEmailVerified() ?? undefined,
-});
-
-const requestAuthMe = async (stage = 'authMe.load') => {
+const requestAuthMe = async (stage = 'authMe.load', signal) => {
     const startedAt = debug109Enabled() ? debugStart() : null;
     let httpStatus = null;
     let ok = false;
@@ -145,6 +95,7 @@ const requestAuthMe = async (stage = 'authMe.load') => {
         const response = await fetch(`${API_BASE_URL}auth/me`, {
             method: 'GET',
             credentials: 'include',
+            signal: sessionSignal(signal),
         });
         httpStatus = response.status;
         if (!response.ok) {
@@ -186,48 +137,44 @@ const requestAuthMe = async (stage = 'authMe.load') => {
     }
 };
 
-/**
- * GET /auth/me — роль, accountStatus, emailVerified и id в localStorage.
- */
-export const fetchAuthMe = async (options) => {
-    const data = await requestAuthMe(options?.stage);
-    // notify:false — обновляем кэш, но не провоцируем повторный AUTH_CHANGE_EVENT.
-    applyAuthMeToStorage(data, options);
-    return data;
-};
-
-/**
- * Роль из серверного /auth/me без записи в localStorage и без события AUTH_CHANGE_EVENT.
- * Нужна компонентам, которые обязаны читать сервер, но не должны сами провоцировать
- * повторный fetch (иначе зацикливание слушателя AUTH_CHANGE_EVENT).
- */
-export const fetchAuthMeRole = async () => {
-    const data = await requestAuthMe('authMe.role');
-    return extractRoleFromMe(data);
-};
-
-const shouldSkipServerLogout = async () => {
-    if (isAdminSession()) return true;
-    try {
-        const response = await fetch(`${API_BASE_URL}auth/me`, {
-            method: 'GET',
-            credentials: 'include',
-        });
-        if (!response.ok) return false;
-        let data = {};
-        const contentType = response.headers.get('content-type');
-        if (contentType?.includes('application/json')) {
+export const sessionStore = createSessionStore({
+    requestMe: requestAuthMe,
+    refresh: refreshCookies,
+    normalize: normalizeAuthMe,
+    onChange({ status, me }) {
+        if (status === 'authenticated') {
             try {
-                data = await response.json();
+                localStorage.setItem(AUTH_ROLE_KEY, me.role);
             } catch {
-                data = {};
+                // The cached role only hints which refresh endpoint to try first.
             }
         }
-        applyAuthMeToStorage(data);
-        return isAdminRole(extractRoleFromMe(data));
-    } catch {
-        return false;
+        if (status === 'anonymous') clearSessionCache();
+    },
+});
+
+const sessionError = (status) => {
+    const error = new Error(status === 'anonymous' ? 'Требуется вход' : 'Не удалось проверить сессию');
+    if (status === 'anonymous') {
+        error.status = 401;
+        error.requiresAuth = true;
     }
+    return error;
+};
+
+/** Read the verified session, or explicitly reload account metadata after a mutation. */
+export const fetchAuthMe = async ({ stage, reload = false } = {}) => {
+    let current = sessionStore.getSnapshot();
+    if (reload || current.status === 'checking') current = await sessionStore.check(stage);
+    if (current.status !== 'authenticated') throw sessionError(current.status);
+    return current.me;
+};
+
+const checkNewSession = async (stage, revision) => {
+    if (revision !== sessionStore.getRevision()) return;
+    const current = await sessionStore.check(stage);
+    if (revision === sessionStore.getRevision()) publishSessionChange('login');
+    return current;
 };
 
 /** Черновик регистрации в sessionStorage (почта/логин/ожидание кода). */
@@ -299,11 +246,6 @@ export const clearServerSessionBeforeLogin = async () => {
     } catch {
         /* То же для admin/logout. */
     }
-    localStorage.removeItem(AUTH_FLAG_KEY);
-    localStorage.removeItem(`${AUTH_FLAG_KEY}_time`);
-    localStorage.removeItem(AUTH_ROLE_KEY);
-    clearStoredSessionProfile();
-    notifyAuthChange();
 };
 
 /**
@@ -319,7 +261,11 @@ export const login = async (username, password) => {
     let errorType = null;
     let parsedLoginData = null;
 
+    const previousLogout = logoutInFlight;
+    sessionStore.reset();
+    const revision = sessionStore.getRevision();
     try {
+        await previousLogout;
         await clearServerSessionBeforeLogin();
 
         const response = await fetch(`${API_BASE_URL}auth/login`, {
@@ -364,20 +310,8 @@ export const login = async (username, password) => {
             }
         }
 
-        localStorage.setItem(AUTH_FLAG_KEY, 'true');
-        localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
-        if (username != null && String(username).trim()) {
-            localStorage.setItem(AUTH_USERNAME_KEY, String(username).trim());
-        }
-
-        // Login обычно 204 без тела — статус/роль берём из GET /auth/me
-        applyAuthMeToStorage(parsedLoginData);
-        try {
-            await fetchAuthMe({ stage: 'login.post-auth-me' });
-        } catch {
-            /* /auth/me подтянется отдельной проверкой — вход уже состоялся. */
-        }
-        notifyAuthChange();
+        const session = await checkNewSession('login.post-auth-me', revision);
+        if (session?.status === 'anonymous') throw sessionError('anonymous');
         ok = true;
 
         return parsedLoginData || { success: true };
@@ -405,70 +339,22 @@ export const login = async (username, password) => {
     }
 };
 
-const getCookie = (name) => {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) {
-        return parts.pop().split(';').shift();
-    }
-    return null;
-};
-
-const hasAuthCookies = () => {
-    // HttpOnly-cookie с JS не читаются — проверка только для редких non-HttpOnly случаев.
-    const accessToken = getCookie('ACCESS_TOKEN');
-    const refreshToken = getCookie('REFRESH_TOKEN');
-    return !!(accessToken || refreshToken);
-};
-
-export const isAuthenticated = () => {
-    const authFlag = localStorage.getItem(AUTH_FLAG_KEY);
-    const authTime = localStorage.getItem(`${AUTH_FLAG_KEY}_time`);
-    const hasTokens = hasAuthCookies();
-
-    if (authFlag === 'true') {
-        if (authTime) {
-            const timeDiff = Date.now() - parseInt(authTime, 10);
-            const hours24 = 24 * 60 * 60 * 1000;
-            if (timeDiff > hours24) {
-                localStorage.removeItem(AUTH_FLAG_KEY);
-                localStorage.removeItem(`${AUTH_FLAG_KEY}_time`);
-                queueMicrotask(notifyAuthChange);
-                return false;
-            }
-        }
-        return true;
-    }
-
-    if (hasTokens) {
-        localStorage.setItem(AUTH_FLAG_KEY, 'true');
-        localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
-        return true;
-    }
-
-    return false;
-};
-
-export const clearLocalAuth = () => {
-    localStorage.removeItem(AUTH_FLAG_KEY);
-    localStorage.removeItem(`${AUTH_FLAG_KEY}_time`);
-    localStorage.removeItem(AUTH_USERNAME_KEY);
-    localStorage.removeItem(AUTH_ROLE_KEY);
-    clearStoredSessionProfile();
-    // Черновик подтверждения почты НЕ трогаем — иначе после ухода на /login
-    // сессия confirm-email теряется, а почта на сервере уже занята.
-    document.cookie.split(';').forEach((c) => {
-        document.cookie = c
-            .replace(/^ +/, '')
-            .replace(/=.*/, `=;expires=${new Date().toUTCString()};path=/`);
-    });
-    notifyAuthChange();
+const finishRegistration = async (body, role, revision) => {
+    if (revision !== sessionStore.getRevision()) return;
+    sessionStorage.setItem(EMAIL_CONFIRMATION_PENDING_KEY, '1');
+    sessionStorage.setItem(REGISTRATION_PENDING_ROLE_KEY, role);
+    sessionStorage.setItem(EMAIL_CONFIRMATION_EMAIL_KEY, body.email || '');
+    sessionStorage.setItem(REGISTRATION_USERNAME_KEY, body.username || '');
+    await checkNewSession('registration.post-auth-me', revision);
 };
 
 /**
  * POST /auth/register-student
  */
 export const registerStudent = async (body) => {
+    sessionStore.reset();
+    const revision = sessionStore.getRevision();
+    await logoutInFlight;
     const url = `${API_BASE_URL}auth/register-student`;
     const response = await fetch(url, {
         method: 'POST',
@@ -488,13 +374,7 @@ export const registerStudent = async (body) => {
         err.status = response.status;
         throw err;
     }
-    localStorage.setItem(AUTH_FLAG_KEY, 'true');
-    localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
-    try {
-        await fetchAuthMe();
-    } catch {
-        /* cookie уже есть — me подтянется на следующем шаге */
-    }
+    await finishRegistration(body, 'student', revision);
     const contentType = response.headers.get('content-type');
     if (contentType?.includes('application/json')) {
         return response.json();
@@ -506,6 +386,9 @@ export const registerStudent = async (body) => {
  * POST /auth/register-recruiter
  */
 export const registerRecruiter = async (body) => {
+    sessionStore.reset();
+    const revision = sessionStore.getRevision();
+    await logoutInFlight;
     const url = `${API_BASE_URL}auth/register-recruiter`;
     const response = await fetch(url, {
         method: 'POST',
@@ -525,13 +408,7 @@ export const registerRecruiter = async (body) => {
         err.status = response.status;
         throw err;
     }
-    localStorage.setItem(AUTH_FLAG_KEY, 'true');
-    localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
-    try {
-        await fetchAuthMe();
-    } catch {
-        /* cookie уже есть — me подтянется в кабинете */
-    }
+    await finishRegistration(body, 'recruiter', revision);
     const contentType = response.headers.get('content-type');
     if (contentType?.includes('application/json')) {
         return response.json();
@@ -561,6 +438,7 @@ export const confirmEmail = async (code) => {
     let httpStatus = null;
     let ok = false;
     let errorType = null;
+    const revision = sessionStore.getRevision();
 
     try {
         const response = await fetch(`${API_BASE_URL}auth/confirm-email`, {
@@ -573,10 +451,8 @@ export const confirmEmail = async (code) => {
         if (!response.ok) {
             throw await parseAuthError(response);
         }
-        try {
-            await fetchAuthMe({ stage: 'account.emailConfirmation.post-me' });
-        } catch {
-            /* сессия могла ещё не отдавать me — не валим confirm */
+        if (revision === sessionStore.getRevision()) {
+            await sessionStore.check('account.emailConfirmation.post-me');
         }
         ok = true;
         return {};
@@ -664,6 +540,7 @@ export const patchAuthAccount = async (body) => {
     let data = {};
     const requestedEmail = Boolean(body?.email);
     const requestedPhone = Boolean(body?.phoneNumber);
+    const revision = sessionStore.getRevision();
 
     try {
         const response = await fetch(`${API_BASE_URL}auth/me`, {
@@ -677,8 +554,8 @@ export const patchAuthAccount = async (body) => {
             throw await parseAuthError(response);
         }
         data = await response.json().catch(() => ({}));
-        const merged = mergeAuthPatch(readStoredAuthProfile(), data);
-        applyAuthMeToStorage(merged);
+        const merged = mergeAuthPatch(sessionStore.getSnapshot().me || {}, data);
+        sessionStore.merge({ ...merged, role: extractRoleFromMe(merged) }, revision, requestedEmail);
         ok = true;
         return merged;
     } catch (error) {
@@ -808,116 +685,65 @@ export const verifyResetPasswordCode = async (email, code) => {
     }
 };
 
-const postRefresh = async (path) => {
+async function postRefresh(path, signal) {
     const response = await fetch(`${API_BASE_URL}${path}`, {
         method: 'POST',
         credentials: 'include',
+        signal: sessionSignal(signal),
     });
     if (!response.ok) {
-        const err = new Error(`Refresh failed: ${response.status}`);
-        err.status = response.status;
-        throw err;
+        const error = new Error(`Refresh failed: ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
-    localStorage.setItem(AUTH_FLAG_KEY, 'true');
-    localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
-    notifyAuthChange();
-    const contentType = response.headers.get('content-type');
-    if (contentType?.includes('application/json')) {
-        return response.json();
-    }
-    return {};
-};
+}
 
-/**
- * Выбор refresh по роли:
- * 1) GET /auth/me OK → сессия уже жива (другой запрос мог обновить cookie) —
- *    НЕ крутим refresh повторно (ротация refresh-токена иначе валит параллельные запросы).
- * 2) me=401 → auth/refresh, при 403 → auth/admin/refresh
- * Параллельные вызовы ждут один in-flight refresh.
- */
-const refreshSessionInternal = async () => {
-    const meResponse = await fetch(`${API_BASE_URL}auth/me`, {
-        method: 'GET',
-        credentials: 'include',
-    });
-
-    if (meResponse.ok) {
-        let me = {};
-        const contentType = meResponse.headers.get('content-type');
-        if (contentType?.includes('application/json')) {
-            try {
-                me = await meResponse.json();
-            } catch {
-                me = {};
-            }
-        }
-        const role = extractRoleFromMe(me);
-        if (role) setStoredRole(role);
-        localStorage.setItem(AUTH_FLAG_KEY, 'true');
-        localStorage.setItem(`${AUTH_FLAG_KEY}_time`, Date.now().toString());
-        notifyAuthChange();
-        // Access уже валиден — повторный refresh только ломает сессию при гонках.
-        return me;
-    }
-
-    if (meResponse.status === 401) {
-        const storedRole = normalizeRole(localStorage.getItem(AUTH_ROLE_KEY));
-        if (isAdminRole(storedRole)) {
-            try {
-                return await postRefresh('auth/admin/refresh');
-            } catch (adminErr) {
-                // fallback на обычный refresh, если роль в storage устарела
-                try {
-                    return await postRefresh('auth/refresh');
-                } catch {
-                    throw adminErr;
-                }
-            }
-        }
+async function refreshCookies(signal) {
+    let role = sessionStore.getSnapshot().me?.role;
+    if (!role) {
         try {
-            return await postRefresh('auth/refresh');
-        } catch (err) {
-            if (err?.status === 403) {
-                const data = await postRefresh('auth/admin/refresh');
-                setStoredRole('ADMIN');
-                return data;
-            }
-            throw err;
+            role = localStorage.getItem(AUTH_ROLE_KEY);
+        } catch {
+            // Start with the regular refresh endpoint when there is no role hint.
         }
     }
-
-    const err = new Error(`auth/me failed: ${meResponse.status}`);
-    err.status = meResponse.status;
-    throw err;
-};
-
-export const refreshSession = async () => {
-    if (refreshInFlight) {
-        return refreshInFlight;
+    if (isAdminRole(role)) {
+        try {
+            await postRefresh('auth/admin/refresh', signal);
+        } catch (error) {
+            if (error?.status !== 401 && error?.status !== 403) throw error;
+            await postRefresh('auth/refresh', signal);
+        }
+        return;
     }
-    refreshInFlight = refreshSessionInternal().finally(() => {
-        refreshInFlight = null;
-    });
-    return refreshInFlight;
-};
-
-export const logoutServer = async () => {
-    const skipLogout = await shouldSkipServerLogout();
     try {
-        if (!skipLogout) {
-            await fetch(`${API_BASE_URL}auth/logout`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-        }
-    } catch {
-        /* Серверный logout best-effort: локальная сессия очищается всегда. */
-    } finally {
-        clearLocalAuth();
+        await postRefresh('auth/refresh', signal);
+    } catch (error) {
+        if (error?.status !== 403) throw error;
+        await postRefresh('auth/admin/refresh', signal);
     }
+}
+
+export const refreshSession = async (revision) => {
+    if (revision !== sessionStore.getRevision()) throw sessionError('anonymous');
+    const current = await sessionStore.check('session.recover');
+    if (revision !== sessionStore.getRevision()) throw sessionError('anonymous');
+    if (current.status !== 'authenticated') throw sessionError(current.status);
 };
 
-export const logout = () => {
-    clearLocalAuth();
-};
+let logoutInFlight;
 
+export const logoutServer = () => {
+    if (logoutInFlight) return logoutInFlight;
+    const role = sessionStore.getSnapshot().me?.role;
+    sessionStore.reset();
+    publishSessionChange('logout');
+    const path = isAdminRole(role) ? 'auth/admin/logout' : 'auth/logout';
+    logoutInFlight = fetch(`${API_BASE_URL}${path}`, {
+        method: 'POST',
+        credentials: 'include',
+    }).catch(() => {}).finally(() => {
+        logoutInFlight = undefined;
+    });
+    return logoutInFlight;
+};

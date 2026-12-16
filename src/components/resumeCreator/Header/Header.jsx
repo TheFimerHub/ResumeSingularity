@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './header.css';
+import { ProductHeader } from '../../../../design-system/header-pattern.jsx';
 import Logo from './Logo/Logo.jsx';
 import NavButton from './NavButton/NavButton.jsx';
 import IconButton from './IconButton/IconButton.jsx';
@@ -9,14 +10,8 @@ import partnerAvatar from '../../../assets/icons/partner-avatar.svg';
 import chatsIco from '../../../assets/icons/chatsIco.svg';
 import { getImageUrl } from '../../../config/api.js';
 import { getRecruiterMe, getStudentMe } from '../../../services/getApi.js';
-import {
-    AUTH_CHANGE_EVENT,
-    fetchAuthMe,
-    fetchAuthMeRole,
-    getStoredRole,
-    isAuthenticated,
-    logoutServer,
-} from '../../../services/authApi.js';
+import { logoutServer } from '../../../services/authApi.js';
+import { useSession } from '../../auth/sessionContext.js';
 import { hasStudentProfilePhoto } from '../../../utils/hasStudentProfilePhoto.js';
 
 const NAV_DEFS = [
@@ -45,6 +40,7 @@ const navIdFromLocation = (pathname, hash) => {
 };
 
 const Header = ({
+    designSystem = false,
     navItems,
     activeNavId: activeNavIdProp,
     onNavChange,
@@ -57,61 +53,12 @@ const Header = ({
     const navigate = useNavigate();
     const location = useLocation();
 
-    const isAuthed = isAuthenticated();
-    // localStorage — только кэш; источник роли — серверный GET /auth/me.
-    const [role, setRole] = useState(() => (isAuthenticated() ? getStoredRole() : null));
+    const { status, me, role } = useSession();
+    const isAuthed = status === 'authenticated';
+    const userId = me?.id;
     const isRecruiter = role === 'RECRUITER';
-
-    const routeActiveId = navIdFromLocation(location.pathname, location.hash);
-
-    const roleRequest = useRef(0);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const isCurrent = (token) => !cancelled && roleRequest.current === token && isAuthenticated();
-
-        // Старый ответ не должен вернуть роль после логаута или входа другого пользователя.
-        const refreshRole = async () => {
-            const token = ++roleRequest.current;
-            if (!isAuthenticated()) {
-                if (!cancelled && roleRequest.current === token) setRole(null);
-                return;
-            }
-            try {
-                const serverRole = await fetchAuthMeRole();
-                if (isCurrent(token)) setRole(serverRole || getStoredRole());
-            } catch {
-                // Сервер недоступен — используем кэш, но не делаем вид, что роль подтверждена.
-                if (isCurrent(token)) setRole(getStoredRole());
-            }
-        };
-
-        const loadRole = async () => {
-            const token = ++roleRequest.current;
-            if (!isAuthenticated()) {
-                if (!cancelled && roleRequest.current === token) setRole(null);
-                return;
-            }
-            try {
-                // Источник роли — серверный GET /auth/me через fetchAuthMe; кэш обновляется
-                // без повторного AUTH_CHANGE_EVENT, чтобы не зациклить слушатель.
-                await fetchAuthMe({ notify: false });
-                if (isCurrent(token)) setRole(getStoredRole());
-            } catch {
-                if (isCurrent(token)) setRole(getStoredRole());
-            }
-        };
-
-        loadRole();
-        window.addEventListener(AUTH_CHANGE_EVENT, refreshRole);
-        window.addEventListener('storage', refreshRole);
-        return () => {
-            cancelled = true;
-            window.removeEventListener(AUTH_CHANGE_EVENT, refreshRole);
-            window.removeEventListener('storage', refreshRole);
-        };
-    }, []);
+    const viewingStudent = isRecruiter && designSystem && location.pathname.startsWith('/profile/');
+    const routeActiveId = viewingStudent ? 'students' : navIdFromLocation(location.pathname, location.hash);
 
     const [loadedAvatarSrc, setLoadedAvatarSrc] = useState(null);
     const [avatarExpanded, setAvatarExpanded] = useState(false);
@@ -129,7 +76,7 @@ const Header = ({
     useEffect(() => {
         setAvatarExpanded(false);
 
-        if (!isAuthenticated()) {
+        if (!isAuthed) {
             setLoadedAvatarSrc(null);
             setProfileUser({ firstName: '', lastName: '', roleLabel: '' });
             return undefined;
@@ -230,7 +177,7 @@ const Header = ({
             cancelled = true;
             window.removeEventListener('resume:profile-updated', loadAvatar);
         };
-    }, [avatarSrc, location.pathname, role]);
+    }, [avatarSrc, location.pathname, isAuthed, role, userId]);
 
     const items = useMemo(() => {
         const partnerOrder = ['requests', 'students', 'projects'];
@@ -269,7 +216,7 @@ const Header = ({
     }, [navItems, currentActive, resumeComplete, isAuthed, isRecruiter]);
 
     const goAuthed = (path) => {
-        if (isAuthenticated()) {
+        if (isAuthed) {
             navigate(path);
             return;
         }
@@ -373,6 +320,29 @@ const Header = ({
         }
     };
 
+    if (designSystem && isRecruiter) {
+        const name = [profileUser.firstName, profileUser.lastName].filter(Boolean).join(' ');
+        return (
+            <div className="ds-product-header-container" data-ds-theme data-role="employer">
+                <ProductHeader
+                    account={{
+                        name: name || 'Профиль',
+                        role: 'Работодатель',
+                        avatarSrc: displayAvatarSrc,
+                        avatar: 'partner-avatar',
+                        menu: [
+                            { id: 'account', label: 'Профиль' },
+                            { id: 'bug', label: 'Нашли ошибку?' },
+                            { id: 'logout', label: 'Выйти' },
+                        ],
+                    }}
+                    pages={items} onHome={() => navigate('/')} onNavigate={handleNavClick}
+                    onMessages={handleMessages} onAccountAction={handleAvatarMenu}
+                />
+            </div>
+        );
+    }
+
     return (
         <header className={`studentCreatorHeader${isRecruiter ? ' studentCreatorHeader--partner' : ''}`}>
             <div className="studentCreatorHeader__inner">
@@ -393,7 +363,7 @@ const Header = ({
                 </nav>
 
                 <div className="studentCreatorHeader__actions">
-                    {isAuthenticated() ? (
+                    {isAuthed ? (
                         <>
                             <IconButton ariaLabel="Чаты" onClick={handleMessages}>
                                 <img

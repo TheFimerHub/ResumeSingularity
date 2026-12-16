@@ -1,6 +1,5 @@
 import { API_BASE_URL } from '../config/api.js';
-import { clearLocalAuth, refreshSession } from '../services/authApi.js';
-import { appPath } from './appBase.js';
+import { requestWithSession } from '../services/sessionRequest.js';
 import {
     debug109Enabled,
     debugElapsed,
@@ -25,29 +24,12 @@ const DEBUG_PRESENT_FIELDS = [
     'id', 'email', 'phoneNumber', 'emailVerified', 'role', 'roles', 'authorities', 'accountStatus',
 ];
 
-let authRedirectInFlight = false;
-
-const clearAuthAndRedirect = () => {
-    if (authRedirectInFlight) return;
-    authRedirectInFlight = true;
-    clearLocalAuth();
-    sessionStorage.setItem('showLoginAfter403', 'true');
-    window.dispatchEvent(new CustomEvent('resume:auth-required'));
-    const path = window.location.pathname;
-    const loginPath = appPath('login');
-    const registrationPath = appPath('registration');
-    if (!path.startsWith(loginPath) && !path.startsWith(registrationPath)) {
-        window.location.href = loginPath;
-    }
-};
-
 const apiClientJsonRequest = async (endpoint, options = {}, onStatus = null) => {
     const defaultHeaders = {
         'Content-Type': 'application/json',
     };
 
     const skipSessionClearOn403 = options.skipSessionClearOn403 === true;
-    const skipAuthRedirect = options.skipAuthRedirect === true;
     const method = options.method || 'GET';
     const headers = { ...defaultHeaders, ...options.headers };
     const body = options.body;
@@ -55,7 +37,7 @@ const apiClientJsonRequest = async (endpoint, options = {}, onStatus = null) => 
     const url = `${API_BASE_URL}${endpoint}`;
 
     try {
-        const response = await fetch(url, {
+        const request = () => fetch(url, {
             method,
             headers,
             body,
@@ -63,33 +45,16 @@ const apiClientJsonRequest = async (endpoint, options = {}, onStatus = null) => 
             signal: options.signal,
         });
 
+        const response = await requestWithSession(request, {
+            recover: !endpoint.startsWith('auth/'),
+            signal: options.signal,
+        });
         if (typeof onStatus === 'function') onStatus(response.status);
 
         if (response.status === 401) {
-            if (!options._retriedAfterRefresh && !endpoint.startsWith('auth/')) {
-                try {
-                    await refreshSession();
-                    return apiClientJsonRequest(
-                        endpoint,
-                        { ...options, _retriedAfterRefresh: true },
-                        onStatus,
-                    );
-                } catch {
-                    // Refresh не удался — сессия реально мертва
-                    if (!skipAuthRedirect) clearAuthAndRedirect();
-                    const unauthorized = new Error('HTTP error! status: 401 - Unauthorized');
-                    unauthorized.status = 401;
-                    unauthorized.requiresAuth = true;
-                    throw unauthorized;
-                }
-            }
-
-            // После успешного refresh всё ещё 401 — чаще wrong-role / ACL,
-            // а не «сессия умерла». Не выкидываем из аккаунта.
             const unauthorized = new Error('HTTP error! status: 401 - Unauthorized');
             unauthorized.status = 401;
             unauthorized.requiresAuth = true;
-            if (!skipAuthRedirect && !options._retriedAfterRefresh) clearAuthAndRedirect();
             throw unauthorized;
         }
 

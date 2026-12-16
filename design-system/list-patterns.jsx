@@ -1,0 +1,115 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Field } from './components.jsx';
+import { Icon } from './icons/index.jsx';
+import './list-patterns.css';
+
+export function CountBadge({ children }) {
+  return <span className="ds-count-badge">{children}</span>;
+}
+
+export function ListTabs({ id, label, items, value, onChange }) {
+  function moveFocus(event, index) {
+    const lastIndex = items.length - 1;
+    const targets = {
+      ArrowLeft: index === 0 ? lastIndex : index - 1,
+      ArrowRight: index === lastIndex ? 0 : index + 1,
+      Home: 0,
+      End: lastIndex,
+    };
+    const nextItem = items[targets[event.key]];
+    if (!nextItem) return;
+
+    event.preventDefault();
+    event.currentTarget.parentElement.children[targets[event.key]].focus();
+    onChange(nextItem.id);
+  }
+
+  return (
+    <div className="ds-list-tabs" role="tablist" aria-label={label}>
+      {items.map((item, index) => (
+        <button key={item.id} id={`${id}-tab-${item.id}`} type="button" role="tab"
+          aria-controls={`${id}-panel-${item.id}`} aria-selected={item.id === value}
+          tabIndex={item.id === value ? 0 : -1}
+          onClick={() => onChange(item.id)} onKeyDown={(event) => moveFocus(event, index)}>
+          {item.icon}
+          {item.label}
+          {item.count > 0 && <CountBadge>{item.countPrefix}{item.count}</CountBadge>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ListFilters({ options, value, onChange, label }) {
+  return (
+    <div className="ds-list-filters" role="group" aria-label={label}>
+      {options.map(({ id, label }) => (
+        <Button key={id} variant="ghost" aria-pressed={id === value} onClick={() => onChange(id)}>
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+export function ListSort({ label = 'Сортировка', options, value, onChange, icon }) {
+  return (
+    <Field label={label} hideLabel variant="toolbar" prefix={icon} options={options.map(({ id, label }) => [id, label])}
+      value={value} onChange={(event) => onChange(event.target.value)} />
+  );
+}
+
+export function ActionMenu({ label, disabled, children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const root = useRef(null);
+  const trigger = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function closeOutside(event) {
+      if (!root.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return (
+    <div ref={root} className="ds-action-menu"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.stopPropagation();
+          close();
+        }
+      }}>
+      <Button ref={trigger} className="ds-action-menu-trigger" variant="ghost"
+        aria-label={label} aria-expanded={open} aria-controls={id} disabled={disabled}
+        onClick={() => setOpen((current) => !current)}>
+        <Icon name="request-menu" source="product" />
+      </Button>
+      <div id={id} className="ds-action-menu-panel" hidden={!open}>{open && children(close)}</div>
+    </div>
+  );
+}
+
+export function EmptyState({ title, description, action, icon }) {
+  const id = useId();
+
+  return (
+    <section className="ds-empty-state" aria-labelledby={id}>
+      {icon && <span className="ds-empty-state-icon" aria-hidden="true">{icon}</span>}
+      <h2 id={id}>{title}</h2>
+      {description && <p>{description}</p>}
+      {action && <div className="ds-empty-state-action">{action}</div>}
+    </section>
+  );
+}

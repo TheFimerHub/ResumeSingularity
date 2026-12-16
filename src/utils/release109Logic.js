@@ -69,17 +69,3 @@ export function mergeAuthPatch(current, patch) {
 export function isPatchResponseEmpty(patch) {
     return !patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length === 0;
 }
-
-/**
- * Защищённый маршрут не должен редиректить, пока серверная проверка /auth/me
- * не завершилась. localStorage не является единственным источником истины.
- */
-export function shouldRedirectUnverified({ authenticated, checkComplete, unverified } = {}) {
-    if (!authenticated) return true;
-    if (!checkComplete) return false;
-    return unverified === true;
-}
-
-export function isAuthCheckPending({ authenticated, checkComplete } = {}) {
-    return Boolean(authenticated) && !checkComplete;
-}

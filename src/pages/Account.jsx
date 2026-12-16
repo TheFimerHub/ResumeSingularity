@@ -37,7 +37,7 @@ const Account = () => {
 
     useEffect(() => {
         let cancelled = false;
-        fetchAuthMe({ notify: false })
+        fetchAuthMe()
             .then((me) => {
                 if (cancelled) return;
                 const nextEmail = String(me?.email || '');
@@ -167,7 +167,7 @@ const Account = () => {
 
     return (
         <div className="accountPage accountPage--profile">
-            <Header />
+            <Header designSystem />
             <main className="accountPage__inner">
                 <h1 className="accountPage__title">Аккаунт</h1>
                 <p className="accountPage__lead">

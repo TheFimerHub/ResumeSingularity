@@ -35,7 +35,7 @@ export default function PartnerEmailDialog({ email, onClose, onUpdated }) {
                 setStage(2);
             } else {
                 await confirmEmail(code);
-                const me = await fetchAuthMe({ notify: false });
+                const me = await fetchAuthMe();
                 onUpdated(me.email || address.trim(), me.emailVerified === true);
                 onClose();
             }
