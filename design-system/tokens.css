@@ -1,0 +1,90 @@
+.ds {
+  /* Палитра */
+  --ds-neutral-950: #131313;
+  --ds-neutral-900: #191a1b;
+  --ds-neutral-850: #232429;
+  --ds-neutral-800: #33353d;
+  --ds-neutral-700: #41464b;
+  --ds-neutral-650: #565c62;
+  --ds-neutral-500: #858992;
+  --ds-neutral-350: #969ba0;
+  --ds-neutral-250: #b3b5b7;
+  --ds-neutral-100: #e4e6e8;
+  --ds-neutral-50: #f5f5f5;
+  --ds-white: #fff;
+  --ds-blue-200: #a9cbff;
+  --ds-blue-400: #72aeff;
+  --ds-blue-950: #22364e;
+  --ds-pink-200: #ffb8e5;
+  --ds-pink-400: #ff59c2;
+  --ds-pink-950: #49283f;
+  --ds-red-250: #ff9693;
+  --ds-red-950: #4a282a;
+  --ds-green-250: #a6e5b2;
+  --ds-green-950: #263c30;
+  --ds-amber-250: #ffd290;
+  --ds-amber-950: #483724;
+  /* Цветовые роли */
+  --ds-surface-page: var(--ds-neutral-950);
+  --ds-surface-panel: var(--ds-neutral-850);
+  --ds-surface-control: var(--ds-neutral-900);
+  --ds-surface-raised: var(--ds-neutral-800);
+  --ds-surface-filled: var(--ds-neutral-800);
+  --ds-surface-disabled: var(--ds-neutral-900);
+  --ds-surface-hover: var(--ds-neutral-700);
+  --ds-border-subtle: var(--ds-neutral-700);
+  --ds-border-control: var(--ds-neutral-500);
+  --ds-border-hover: var(--ds-neutral-350);
+  --ds-text-primary: var(--ds-white);
+  --ds-text-secondary: var(--ds-neutral-250);
+  --ds-text-placeholder: var(--ds-neutral-350);
+  --ds-text-disabled: var(--ds-neutral-350);
+  --ds-text-on-primary: var(--ds-neutral-950);
+  --ds-action-primary: var(--ds-white);
+  --ds-action-primary-hover: var(--ds-neutral-50);
+  --ds-action-primary-pressed: var(--ds-neutral-100);
+  --ds-action-secondary: var(--ds-neutral-700);
+  --ds-action-secondary-hover: var(--ds-neutral-650);
+  --ds-action-secondary-pressed: var(--ds-neutral-800);
+  --ds-error-text: var(--ds-red-250);
+  --ds-error-surface: var(--ds-red-950);
+  --ds-success-text: var(--ds-green-250);
+  --ds-success-surface: var(--ds-green-950);
+  --ds-warning-text: var(--ds-amber-250);
+  --ds-warning-surface: var(--ds-amber-950);
+  --ds-info-text: var(--ds-blue-200);
+  --ds-info-surface: var(--ds-blue-950);
+  --ds-focus: var(--ds-accent-solid);
+  --ds-glass-glint: rgb(255 255 255 / 27%);
+  --ds-glass-shadow: rgb(0 0 0 / 28%);
+  --ds-glass-fallback: var(--ds-surface-raised);
+
+  /* Типографика и размеры */
+  --ds-space-xs: 4px;
+  --ds-space-sm: 8px;
+  --ds-space-md: 12px;
+  --ds-space-lg: 16px;
+  --ds-space-xl: 24px;
+  --ds-space-2xl: 32px;
+  --ds-radius-field: 8px;
+  --ds-radius-button: 12px;
+  --ds-radius-panel: 24px;
+  --ds-radius-pill: 999px;
+  --ds-size-control: 44px;
+  --ds-size-primary-button: 46px;
+  --ds-font-body: 350 14px/20px Stratos, Arial, sans-serif;
+  --ds-font-button: 400 14px/20px Sansation, Arial, sans-serif;
+  --ds-font-title: 400 32px/40px Stratos, Arial, sans-serif;
+  --ds-font-heading: 400 20px/28px Stratos, Arial, sans-serif;
+}
+
+.ds [data-role="student"], .ds[data-role="student"] {
+  --ds-accent-solid: var(--ds-blue-400);
+  --ds-accent-text: var(--ds-blue-200);
+  --ds-accent-subtle: var(--ds-blue-950);
+}
+.ds [data-role="employer"], .ds[data-role="employer"] {
+  --ds-accent-solid: var(--ds-pink-400);
+  --ds-accent-text: var(--ds-pink-200);
+  --ds-accent-subtle: var(--ds-pink-950);
+}
