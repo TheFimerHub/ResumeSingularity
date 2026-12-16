@@ -1,0 +1,85 @@
+.ds-preview-toolbar {
+  width: min(1200px, calc(100% - 32px));
+  margin: auto;
+  padding-block: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-md);
+}
+.ds-preview-toolbar a { padding: 8px 12px; border-radius: var(--ds-radius-pill); }
+.ds-preview-toolbar a[aria-current] {
+  background: var(--ds-accent-subtle);
+  color: var(--ds-accent-text);
+}
+.ds-resume-frame { container-type: inline-size; max-width: 1440px; margin-inline: auto; }
+.ds-resume-frame[data-mobile] { width: min(100%, 390px); }
+.ds-resume-frame .ds-product-header { border-bottom: 1px solid var(--ds-border-subtle); border-radius: 0; }
+
+.ds .ds-resume-main {
+  width: min(1200px, calc(100% - 48px));
+  display: grid;
+  grid-template-columns: minmax(200px, 232px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(24px, 5cqi, 72px);
+}
+.ds-resume-sidebar, .ds-resume-content, .ds-resume-details-column, .ds-resume-section {
+  display: grid; gap: var(--ds-space-xl); min-width: 0;
+}
+.ds-resume-content { gap: clamp(32px, 4cqi, 56px); }
+.ds-resume-identity {
+  gap: var(--ds-space-sm);
+  padding: var(--ds-space-md);
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: 28px;
+}
+.ds-resume-identity img {
+  width: 100%; height: auto; aspect-ratio: 208 / 224; object-fit: cover; border-radius: 19px;
+}
+.ds-resume-identity h1 { font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; }
+.ds-resume-identity p { margin-bottom: var(--ds-space-md); }
+.ds-resume-facts, .ds-resume-actions { display: grid; gap: var(--ds-space-md); }
+.ds-resume-facts dt { color: var(--ds-text-secondary); margin-bottom: var(--ds-space-xs); }
+.ds-resume-actions output:empty { display: none; }
+
+.ds-resume-overview {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-xl);
+  padding: var(--ds-space-lg); border: 1px solid var(--ds-border-subtle); border-radius: 40px;
+  background: linear-gradient(135deg, var(--ds-surface-control), var(--ds-surface-page));
+}
+.ds-resume-about { border-radius: 32px; padding: 32px; overflow-wrap: anywhere; }
+.ds-resume-details-column { align-content: start; padding: var(--ds-space-lg) var(--ds-space-md); }
+.ds-resume-details-column section { display: grid; gap: var(--ds-space-md); }
+.ds-resume-content h2 { display: flex; align-items: center; gap: var(--ds-space-sm); font: inherit; }
+.ds-resume-details-column p { color: var(--ds-text-secondary); }
+.ds-resume-overview .ds-tag { background: var(--ds-action-primary); color: var(--ds-text-on-primary); }
+.ds-resume-content .ds-folder-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+.ds-resume-edit-note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--ds-space-md); padding: var(--ds-space-xl); border: 1px dashed var(--ds-accent-text);
+  border-radius: var(--ds-radius-panel);
+}
+.ds-resume-edit-note p { color: var(--ds-text-secondary); }
+.ds-resume-edit-about { display: grid; gap: var(--ds-space-sm); }
+.ds-resume-edit-about textarea {
+  width: 100%; padding: 12px; resize: vertical; font: inherit; color: inherit;
+  background: var(--ds-surface-control); border: 1px solid var(--ds-border-control);
+  border-radius: var(--ds-radius-field);
+}
+@container (max-width: 740px) {
+  .ds .ds-resume-main {
+    width: calc(100% - 32px); grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2xl); padding-top: var(--ds-space-xl);
+  }
+  .ds-resume-identity { grid-template-columns: 88px minmax(0, 1fr); align-content: center; }
+  .ds-resume-identity img { grid-row: span 2; }
+  .ds-resume-identity h1 { align-self: end; }
+  .ds-resume-identity p { margin-bottom: 0; }
+  .ds-resume-overview { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-md); border-radius: 28px; }
+  .ds-resume-about { padding: var(--ds-space-xl); border-radius: var(--ds-radius-panel); }
+  .ds-resume-content .ds-resume-entries { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-lg); }
+  .ds-resume-content .ds-folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-resume-content .ds-portfolio-folder-label { inset: auto 10px 10px; gap: 0; }
+  .ds-resume-content .ds-portfolio-folder img { min-height: 100px; }
+}
