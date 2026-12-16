@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './header.css';
+import { ProductHeader } from '../../../../design-system/header-pattern.jsx';
 import Logo from './Logo/Logo.jsx';
 import NavButton from './NavButton/NavButton.jsx';
 import IconButton from './IconButton/IconButton.jsx';
@@ -39,6 +40,7 @@ const navIdFromLocation = (pathname, hash) => {
 };
 
 const Header = ({
+    designSystem = false,
     navItems,
     activeNavId: activeNavIdProp,
     onNavChange,
@@ -316,6 +318,29 @@ const Header = ({
             }
         }
     };
+
+    if (designSystem && isRecruiter) {
+        const name = [profileUser.firstName, profileUser.lastName].filter(Boolean).join(' ');
+        return (
+            <div className="ds-product-header-container">
+                <ProductHeader
+                    account={{
+                        name: name || 'Профиль',
+                        role: 'Работодатель',
+                        avatarSrc: displayAvatarSrc,
+                        avatar: 'partner-avatar',
+                        menu: [
+                            { id: 'account', label: 'Профиль' },
+                            { id: 'bug', label: 'Нашли ошибку?' },
+                            { id: 'logout', label: 'Выйти' },
+                        ],
+                    }}
+                    pages={items} onHome={() => navigate('/')} onNavigate={handleNavClick}
+                    onMessages={handleMessages} onAccountAction={handleAvatarMenu}
+                />
+            </div>
+        );
+    }
 
     return (
         <header className={`studentCreatorHeader${isRecruiter ? ' studentCreatorHeader--partner' : ''}`}>

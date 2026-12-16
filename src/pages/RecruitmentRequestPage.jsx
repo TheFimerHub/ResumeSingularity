@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
-import { requestTitle } from '../components/recruitment/requests/requestUtils.js';
+import { requestDisplayStatus, requestTitle } from '../components/recruitment/requests/requestUtils.js';
 import RecruitmentRequestWizard from '../components/recruitment/RecruitmentRequestWizard.jsx';
 import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
 import { useSession } from '../components/auth/sessionContext.js';
@@ -9,7 +9,6 @@ import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
-    archiveRecruitmentRequest,
     closeRecruitmentRequest,
     getRecruitmentRequest,
     listCatalogCities,
@@ -183,8 +182,8 @@ const RecruitmentRequestPage = () => {
     // Неизвестный владелец или неизвестная карточка не дают права управления.
     const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
     const draft = request?.status === 'DRAFT';
-    const archived = request?.status === 'ARCHIVED';
     const open = request?.status === 'OPEN';
+    const canEdit = canManage && (draft || open);
     const needed = Number(request?.studentCount) || 0;
     const accepted = responses.filter((row) => row?.status === 'ACCEPTED').length;
     const hasPlaces = accepted < needed;
@@ -248,13 +247,13 @@ const RecruitmentRequestPage = () => {
     }
 
     function openEditor(value = '1') {
-        if (!canManage || archived || saving || loading) return;
+        if (!canEdit || saving || loading) return;
         setNotice('');
         setEditorMode(value);
     }
 
     async function saveEdits(form, mode) {
-        if (!canManage || archived || !editMode) throw new Error('Заявка недоступна для редактирования');
+        if (!canEdit || !editMode) throw new Error('Заявка недоступна для редактирования');
         const token = generation.current;
         setSaving(true);
         const publishing = draft && mode === 'publish';
@@ -312,34 +311,6 @@ const RecruitmentRequestPage = () => {
             logDebug109(() => ({
                 scenario: 'request.manage',
                 stage: 'request.close.result',
-                ok: false,
-                errorType: errorTypeOf(err),
-                ids: { requestId: id },
-            }));
-        } finally {
-            setSaving(false);
-        }
-    }
-
-    async function handleArchive() {
-        setSaving(true);
-        setNotice('');
-        setError('');
-        try {
-            await archiveRecruitmentRequest(id);
-            setNotice('Заявка в архиве');
-            await load();
-            logDebug109(() => ({
-                scenario: 'request.manage',
-                stage: 'request.archive.result',
-                ok: true,
-                ids: { requestId: id },
-            }));
-        } catch (err) {
-            setError(err.message || 'Не удалось отправить в архив');
-            logDebug109(() => ({
-                scenario: 'request.manage',
-                stage: 'request.archive.result',
                 ok: false,
                 errorType: errorTypeOf(err),
                 ids: { requestId: id },
@@ -436,7 +407,7 @@ const RecruitmentRequestPage = () => {
         }
     }
 
-    if (canManage && !archived && !loading && String(request?.id) === id && (editMode === '1' || editMode === 'publish')) {
+    if (canEdit && !loading && String(request?.id) === id && (editMode === '1' || editMode === 'publish')) {
         return (
             <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
                 <Header />
@@ -472,13 +443,13 @@ const RecruitmentRequestPage = () => {
                     <article className="catalog__article">
                         <header className="catalog__head">
                             <div className="catalog__headText">
-                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, request.status)}</p>
+                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, isRecruiter ? requestDisplayStatus(request.status) : request.status)}</p>
                                 <h1 className="catalog__title">{requestTitle(request, specialities)}</h1>
                                 <p className="catalog__lead">
                                     Нужно {needed} · принято {accepted} · формат: {labelOf(COOPERATION_FORMAT, request.cooperationFormat)}
                                 </p>
                             </div>
-                            {canManage && !archived ? (
+                            {canEdit ? (
                                 <div className="catalog__actions">
                                     <button type="button" className="catalog__btn catalog__btn--ghost"
                                         disabled={saving || loading} onClick={() => openEditor()}>
@@ -502,16 +473,6 @@ const RecruitmentRequestPage = () => {
                                             onClick={handleClose}
                                         >
                                             Закрыть
-                                        </button>
-                                    ) : null}
-                                    {!draft && (open || request.status === 'CLOSED') ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn catalog__btn--quiet"
-                                            disabled={saving}
-                                            onClick={handleArchive}
-                                        >
-                                            В архив
                                         </button>
                                     ) : null}
                                 </div>

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Header from '../../header/Header.jsx';
-import EmptyState from './EmptyState.jsx';
+import { Button } from '../../../../design-system/components.jsx';
+import { EmptyState, ListTabs } from '../../../../design-system/list-patterns.jsx';
+import { Toast } from '../../../../design-system/toast.jsx';
+import { Icon } from '../../../../design-system/icons/index.jsx';
 import RequestCard from './RequestCard.jsx';
 import RequestFilters from './RequestFilters.jsx';
-import RequestsTabs from './RequestsTabs.jsx';
 import ResponsesList from './ResponsesList.jsx';
-import { PlusIcon } from './icons.jsx';
 import {
     parseDate,
+    requestDisplayStatus,
     requestTitle,
     responseDateValue,
     sortResponseDate,
@@ -16,25 +18,28 @@ import {
 import { getAllSpecialities } from '../../../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
-    archiveRecruitmentRequest,
     closeRecruitmentRequest,
     filterRecruitmentRequests,
     listCatalogCities,
     listRecruitmentResponses,
     rejectRecruitmentResponse,
 } from '../../../services/recruitmentApi.js';
-import '../../../pages/requestsPage.css';
+import './requestsList.css';
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
 const MAX_REQUESTS_WITH_RESPONSES = 200;
+
+const REQUEST_SORT_OPTIONS = [
+    { id: 'newest', label: 'Сначала новые' },
+    { id: 'responses', label: 'По количеству откликов' },
+];
 
 const REQUEST_FILTERS = [
     { id: '', label: 'Все' },
     { id: 'OPEN', label: 'Открытые' },
     { id: 'CLOSED', label: 'Закрытые' },
     { id: 'DRAFT', label: 'Черновики' },
-    { id: 'ARCHIVED', label: 'Архив' },
 ];
 
 const RESPONSE_FILTERS = [
@@ -84,6 +89,8 @@ const RecruiterRequestsPage = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const generation = useRef(0);
+    const responsesPanel = useRef(null);
+    const focusResponsesPanel = useRef(false);
 
     const [tab, setTab] = useState('requests');
     const [statusFilter, setStatusFilter] = useState('');
@@ -99,18 +106,20 @@ const RecruiterRequestsPage = () => {
     const [cities, setCities] = useState([]);
 
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [notice, setNotice] = useState('');
+    const [loadError, setLoadError] = useState('');
+    const [notification, setNotification] = useState(null);
+    const dismissToast = useCallback(() => setNotification(null), []);
+    const notify = (message, tone = 'success') => setNotification({ message, tone });
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
-    const [archivingId, setArchivingId] = useState(null);
-    const [busyResponseId, setBusyResponseId] = useState(null);
+    const [closingId, setClosingId] = useState(null);
+    const [busyResponse, setBusyResponse] = useState(null);
 
     const load = useCallback(async () => {
         const token = generation.current + 1;
         generation.current = token;
         setLoading(true);
-        setError('');
+        setLoadError('');
 
         const [specialityResult, cityResult] = await Promise.allSettled([
             getAllSpecialities(),
@@ -181,13 +190,13 @@ const RecruiterRequestsPage = () => {
             setResponses(nextResponses);
             setResponseStates(nextStates);
             setTruncatedResponses(rows.length > withResponses.length);
-        } catch (loadError) {
+        } catch (failure) {
             if (generation.current !== token) return;
             setRequests([]);
             setResponses([]);
             setResponseStates({});
             setTruncatedResponses(false);
-            setError(loadError?.message || 'Не удалось загрузить заявки');
+            setLoadError(failure?.message || 'Не удалось загрузить заявки');
         } finally {
             if (generation.current === token) setLoading(false);
         }
@@ -203,9 +212,19 @@ const RecruiterRequestsPage = () => {
     useEffect(() => {
         const message = location.state?.notice;
         if (!message) return;
-        setNotice(message);
+        setNotification({ message, tone: 'success' });
         navigate(location.pathname, { replace: true, state: null });
     }, [location.pathname, location.state, navigate]);
+
+    useEffect(() => {
+        if (tab !== 'responses' || !focusResponsesPanel.current) return;
+        focusResponsesPanel.current = false;
+        responsesPanel.current?.focus();
+    }, [tab]);
+
+    const newResponseCount = responses.filter((response) => (
+        response.status === 'PENDING' && response.request?.status === 'OPEN'
+    )).length;
 
     const responseCounts = useMemo(() => {
         const counts = {};
@@ -234,22 +253,10 @@ const RecruiterRequestsPage = () => {
         return stats;
     }, [requests, responses]);
 
-    const hasUpdatedAt = useMemo(
-        () => requests.some((request) => request.updatedAt || request.lastModified || request.modifiedAt),
-        [requests],
-    );
-
     const hasResponseDates = useMemo(
         () => responses.some((response) => responseDateValue(response)),
         [responses],
     );
-
-    const requestSortOptions = useMemo(() => [
-        { id: 'newest', label: 'По дате публикации' },
-        { id: 'oldest', label: 'По дате публикации (старые)' },
-        { id: 'responses', label: 'По количеству откликов' },
-        ...(hasUpdatedAt ? [{ id: 'updated', label: 'По дате изменения' }] : []),
-    ], [hasUpdatedAt]);
 
     const responseSortOptions = useMemo(() => [
         { id: 'request', label: 'По заявке' },
@@ -259,16 +266,10 @@ const RecruiterRequestsPage = () => {
 
     const filteredRequests = useMemo(() => {
         const rows = statusFilter
-            ? requests.filter((request) => request.status === statusFilter)
+            ? requests.filter((request) => requestDisplayStatus(request.status) === statusFilter)
             : [...requests];
 
         const requestTime = (request) => {
-            if (sortValue === 'updated') {
-                const updated = parseDate(
-                    request.updatedAt || request.lastModified || request.modifiedAt,
-                );
-                if (updated) return updated.getTime();
-            }
             const published = parseDate(request.publishedFrom);
             if (published) return published.getTime();
             const id = Number(request.id);
@@ -280,8 +281,6 @@ const RecruiterRequestsPage = () => {
                 (responseCounts[String(second.id)] || 0)
                 - (responseCounts[String(first.id)] || 0)
             ));
-        } else if (sortValue === 'oldest') {
-            rows.sort((first, second) => requestTime(first) - requestTime(second));
         } else {
             rows.sort((first, second) => requestTime(second) - requestTime(first));
         }
@@ -326,16 +325,13 @@ const RecruiterRequestsPage = () => {
 
     const handleTabChange = (nextTab) => {
         setTab(nextTab);
-        setNotice('');
-        setError('');
     };
 
     const handleOpenResponses = (request) => {
+        focusResponsesPanel.current = true;
         setTab('responses');
         setResponseStatusFilter('');
         setResponseRequestFilter(request?.id == null ? '' : String(request.id));
-        setNotice('');
-        setError('');
     };
 
     const handleClearResponseRequest = () => {
@@ -343,62 +339,38 @@ const RecruiterRequestsPage = () => {
     };
 
     async function handleClose(request) {
-        if (!request?.id || request.status !== 'OPEN' || archivingId) return;
+        if (!request?.id || request.status !== 'OPEN' || closingId) return;
         if (!window.confirm('Закрыть набор по этой заявке?')) return;
-        setArchivingId(String(request.id));
-        setError('');
-        setNotice('');
+        setClosingId(String(request.id));
         try {
             await closeRecruitmentRequest(request.id);
             setRequests((current) => current.map((row) => (
                 String(row.id) === String(request.id) ? { ...row, status: 'CLOSED' } : row
             )));
-            setNotice('Заявка закрыта');
-        } catch (failure) {
-            setError(failure.message || 'Не удалось закрыть заявку');
-        } finally {
-            setArchivingId(null);
-        }
-    }
-
-    async function handleArchive(request) {
-        if (!request?.id) return;
-        if (request.status !== 'OPEN' && request.status !== 'CLOSED') return;
-
-        const confirmed = window.confirm(
-            'Отправить заявку в архив?',
-        );
-        if (!confirmed) return;
-
-        setArchivingId(String(request.id));
-        setNotice('');
-        setError('');
-        try {
-            await archiveRecruitmentRequest(request.id);
-            setRequests((current) => current.map((row) => (
-                String(row.id) === String(request.id) ? { ...row, status: 'ARCHIVED' } : row
+            setResponses((current) => current.map((response) => (
+                String(response.requestId) === String(request.id)
+                    ? { ...response, request: { ...response.request, status: 'CLOSED' } }
+                    : response
             )));
-            setNotice('Заявка отправлена в архив');
-        } catch (archiveError) {
-            setError(archiveError?.message || 'Не удалось отправить заявку в архив');
+            notify('Заявка закрыта');
+        } catch (failure) {
+            notify(failure.message || 'Не удалось закрыть заявку', 'error');
         } finally {
-            setArchivingId(null);
+            setClosingId(null);
         }
     }
 
     async function handleDecision(response, accept) {
-        if (!response || response.id == null || response.requestId == null) return;
+        if (busyResponse || !response || response.id == null || response.requestId == null) return;
         if (response.status !== 'PENDING' || response.request?.status !== 'OPEN') return;
 
         const stats = requestStats[String(response.requestId)];
         if (accept && stats && stats.needed > 0 && stats.accepted >= stats.needed) {
-            setError('Все места по заявке уже заняты');
+            notify('Все места по заявке уже заняты', 'error');
             return;
         }
 
-        setBusyResponseId(response.id);
-        setNotice('');
-        setError('');
+        setBusyResponse({ id: response.id, requestId: response.requestId });
         try {
             if (accept) {
                 await acceptRecruitmentResponse(response.requestId, response.id);
@@ -411,190 +383,166 @@ const RecruiterRequestsPage = () => {
                     ? { ...row, status: accept ? 'ACCEPTED' : 'REJECTED' }
                     : row
             )));
-            setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
+            notify(accept ? 'Отклик принят' : 'Отклик отклонён');
         } catch (decisionError) {
-            setError(decisionError?.message || 'Не удалось обновить отклик');
+            notify(decisionError?.message || 'Не удалось обновить отклик', 'error');
         } finally {
-            setBusyResponseId(null);
+            setBusyResponse(null);
         }
     }
 
+    const inbox = <Icon name="request-inbox" source="product" size={24} />;
+    const createButton = (
+        <Button as={Link} to="/recruitment-requests/new">
+            <Icon name="plus" />
+            Создать заявку
+        </Button>
+    );
+
     return (
-        <div className="requestsPage requestsPage--list">
-            <Header />
-            <main className="requestsPage__main">
-                <header className="requestsPage__head">
-                    <h1 className="requestsPage__title">Мои заявки</h1>
-                    <Link className="requestsPage__create" to="/recruitment-requests/new">
-                        <PlusIcon />
-                        Создать заявку
-                    </Link>
+        <div className="requestsList ds" data-role="employer">
+            <Header designSystem />
+            <main className="requestsList__main">
+                <header className="requestsList__heading">
+                    <h1>Мои заявки</h1>
+                    {createButton}
                 </header>
 
-                <RequestsTabs
-                    active={tab}
+                <ListTabs
+                    id="recruiter-requests"
+                    label="Раздел заявок"
+                    value={tab}
                     onChange={handleTabChange}
-                    responsesCount={responses.length}
+                    items={[
+                        { id: 'requests', label: 'Заявки' },
+                        { id: 'responses', label: 'Все отклики', icon: inbox, count: newResponseCount },
+                    ]}
                 />
 
-                {notice ? <p className="requestsPage__ok" role="status">{notice}</p> : null}
-                {dictionaryWarning ? <p className="requestsPage__note">{dictionaryWarning}</p> : null}
-
-                {loading ? <p className="requestsPage__note" role="status">Загрузка заявок…</p> : null}
-
-                {!loading && error ? (
+                {dictionaryWarning && <p className="requestsList__note">{dictionaryWarning}</p>}
+                {loading && <p className="requestsList__note" role="status">Загрузка заявок…</p>}
+                {!loading && loadError && (
                     <EmptyState
                         title="Не удалось загрузить заявки"
-                        description={error}
-                        action={(
-                            <button type="button" className="requestsPage__emptyCreate" onClick={load}>
-                                Повторить
-                            </button>
-                        )}
+                        description={loadError}
+                        icon={<Icon name="warning" size={24} />}
+                        action={<Button variant="secondary" onClick={load}>Повторить</Button>}
                     />
-                ) : null}
+                )}
 
-                {!loading && !error && tab === 'requests' ? (
-                    <>
-                        <RequestFilters
-                            filters={REQUEST_FILTERS}
-                            active={statusFilter}
-                            onChange={setStatusFilter}
-                            ariaLabel="Фильтр заявок"
-                            sortValue={sortValue}
-                            sortOptions={requestSortOptions}
-                            onSortChange={setSortValue}
-                        />
-
-                        {filteredRequests.length > 0 ? (
-                            <div className="requestsPage__grid">
-                                {filteredRequests.map((request) => (
-                                    <RequestCard
-                                        key={request.id}
-                                        request={request}
-                                        specialities={specialities}
-                                        cities={cities}
-                                        responsesCount={responseCounts[String(request.id)] || 0}
-                                        responsesState={responseStates[String(request.id)]}
-                                        onOpenResponses={handleOpenResponses}
-                                        onArchive={handleArchive}
-                                        onClose={handleClose}
-                                        archiving={archivingId === String(request.id)}
-                                    />
-                                ))}
-                            </div>
-                        ) : requests.length === 0 ? (
-                            <EmptyState
-                                title="У вас пока нет заявок"
-                                description="Опубликуйте заявку, чтобы студенты могли откликнуться."
-                                action={(
-                                    <Link className="requestsPage__emptyCreate" to="/recruitment-requests/new">
-                                        Создать заявку
-                                    </Link>
-                                )}
+                <div id="recruiter-requests-panel-requests" role="tabpanel" aria-labelledby="recruiter-requests-tab-requests"
+                    className="requestsList__panel" hidden={tab !== 'requests'}>
+                    {!loading && !loadError && tab === 'requests' && (
+                        <>
+                            <RequestFilters
+                                filters={REQUEST_FILTERS}
+                                active={statusFilter}
+                                onChange={setStatusFilter}
+                                ariaLabel="Фильтр заявок"
+                                sortValue={sortValue}
+                                sortOptions={REQUEST_SORT_OPTIONS}
+                                onSortChange={setSortValue}
                             />
-                        ) : (
-                            <EmptyState
-                                title="По выбранному фильтру заявок нет"
-                                description="Измените фильтр или создайте новую заявку."
-                                action={(
-                                    <button
-                                        type="button"
-                                        className="requestsPage__emptyCreate"
-                                        onClick={() => setStatusFilter('')}
-                                    >
-                                        Показать все
-                                    </button>
-                                )}
+
+                            {filteredRequests.length > 0 ? (
+                                <div className="requestsList__grid">
+                                    {filteredRequests.map((request) => (
+                                        <RequestCard
+                                            key={request.id}
+                                            request={request}
+                                            specialities={specialities}
+                                            cities={cities}
+                                            responsesCount={responseCounts[String(request.id)] || 0}
+                                            responsesState={responseStates[String(request.id)]}
+                                            onOpenResponses={handleOpenResponses}
+                                            onClose={handleClose}
+                                            closing={closingId === String(request.id)}
+                                        />
+                                    ))}
+                                </div>
+                            ) : requests.length === 0 ? (
+                                <EmptyState
+                                    title="У вас пока нет заявок"
+                                    description="Опубликуйте заявку, чтобы студенты могли откликнуться."
+                                    icon={inbox}
+                                    action={createButton}
+                                />
+                            ) : (
+                                <EmptyState
+                                    title="По выбранному фильтру заявок нет"
+                                    icon={inbox}
+                                    action={<Button variant="secondary" onClick={() => setStatusFilter('')}>Показать все</Button>}
+                                />
+                            )}
+                        </>
+                    )}
+                </div>
+
+                <div ref={responsesPanel} id="recruiter-requests-panel-responses" role="tabpanel"
+                    aria-labelledby="recruiter-requests-tab-responses" tabIndex={-1}
+                    className="requestsList__panel" hidden={tab !== 'responses'}>
+                    {!loading && !loadError && tab === 'responses' && (
+                        <>
+                            <RequestFilters
+                                filters={RESPONSE_FILTERS}
+                                active={responseStatusFilter}
+                                onChange={setResponseStatusFilter}
+                                ariaLabel="Фильтр откликов"
+                                sortValue={responseSortValue}
+                                sortOptions={responseSortOptions}
+                                onSortChange={setResponseSortValue}
                             />
-                        )}
-                    </>
-                ) : null}
 
-                {!loading && !error && tab === 'responses' ? (
-                    <>
-                        <RequestFilters
-                            filters={RESPONSE_FILTERS}
-                            active={responseStatusFilter}
-                            onChange={setResponseStatusFilter}
-                            ariaLabel="Фильтр откликов"
-                            sortValue={responseSortValue}
-                            sortOptions={responseSortOptions}
-                            onSortChange={setResponseSortValue}
-                        />
+                            {responseRequestFilter && (
+                                <div className="requestsList__scope">
+                                    <span>Отклики по заявке «<strong>{activeResponseRequest
+                                        ? requestTitle(activeResponseRequest, specialities)
+                                        : 'Выбранная заявка'}</strong>»</span>
+                                    <Button variant="ghost" onClick={handleClearResponseRequest}>Отклики по всем заявкам</Button>
+                                </div>
+                            )}
 
-                        {responseRequestFilter ? (
-                            <div className="requestsPage__scope">
-                                <span>
-                                    Отклики по заявке:
-                                    {' '}
-                                    <strong>
-                                        {activeResponseRequest
-                                            ? requestTitle(activeResponseRequest, specialities)
-                                            : 'выбранная заявка'}
-                                    </strong>
-                                </span>
-                                <button type="button" onClick={handleClearResponseRequest}>
-                                    Показать все
-                                </button>
-                            </div>
-                        ) : null}
+                            {truncatedResponses && (
+                                <p className="requestsList__note">Отклики загружены для первых {MAX_REQUESTS_WITH_RESPONSES} заявок.</p>
+                            )}
+                            {responseErrorCount > 0 && (
+                                <p className="requestsList__note">
+                                    Список может быть неполным. Не удалось загрузить отклики по заявкам ({responseErrorCount}).
+                                </p>
+                            )}
 
-                        {truncatedResponses ? (
-                            <p className="requestsPage__note">
-                                Отклики загружены для первых
-                                {' '}
-                                {MAX_REQUESTS_WITH_RESPONSES}
-                                {' '}
-                                заявок.
-                            </p>
-                        ) : null}
-
-                        {responseErrorCount > 0 ? (
-                            <p className="requestsPage__note">
-                                Не удалось загрузить отклики по
-                                {' '}
-                                {responseErrorCount}
-                                {' '}
-                                заявкам — список может быть неполным.
-                            </p>
-                        ) : null}
-
-                        {filteredResponses.length > 0 ? (
-                            <ResponsesList
-                                responses={filteredResponses}
-                                requestStats={requestStats}
-                                busyId={busyResponseId}
-                                onDecision={handleDecision}
-                            />
-                        ) : responses.length === 0 ? (
-                            <EmptyState
-                                title={responseRequestFilter ? 'По этой заявке пока нет откликов' : 'У вас пока нет откликов'}
-                                description={responseRequestFilter
-                                    ? 'Когда студенты откликнутся на эту заявку, они появятся здесь.'
-                                    : 'Когда студенты откликнутся на ваши заявки, они появятся здесь.'}
-                            />
-                        ) : (
-                            <EmptyState
-                                title="Откликов с таким фильтром нет"
-                                description="Измените фильтр, чтобы увидеть остальные отклики."
-                                action={(
-                                    <button
-                                        type="button"
-                                        className="requestsPage__emptyCreate"
-                                        onClick={() => {
+                            {filteredResponses.length > 0 ? (
+                                <ResponsesList
+                                    responses={filteredResponses}
+                                    requestStats={requestStats}
+                                    busyResponse={busyResponse}
+                                    onDecision={handleDecision}
+                                />
+                            ) : responses.length === 0 ? (
+                                <EmptyState
+                                    title={responseRequestFilter ? 'По этой заявке пока нет откликов' : 'У вас пока нет откликов'}
+                                    description="Здесь появятся отклики студентов."
+                                    icon={inbox}
+                                />
+                            ) : (
+                                <EmptyState
+                                    title="Откликов с таким фильтром нет"
+                                    icon={inbox}
+                                    action={(
+                                        <Button variant="secondary" onClick={() => {
                                             setResponseStatusFilter('');
                                             setResponseRequestFilter('');
-                                        }}
-                                    >
-                                        Показать все
-                                    </button>
-                                )}
-                            />
-                        )}
-                    </>
-                ) : null}
+                                        }}>
+                                            Показать все отклики
+                                        </Button>
+                                    )}
+                                />
+                            )}
+                        </>
+                    )}
+                </div>
             </main>
+            <Toast notification={notification} onDismiss={dismissToast} />
         </div>
     );
 };

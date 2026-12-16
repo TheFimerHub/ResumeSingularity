@@ -1,7 +1,21 @@
+@font-face {
+  font-family: Stratos;
+  src: url('/fonts/stratos skyeng/STRATOSSKYENG-REGULAR.OTF') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Sansation;
+  src: url('/landing/assets/Sansation-Regular-CZpz0qAW.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 :is(.ds, [data-ds-theme]) .ds-button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-sm);
   min-height: var(--ds-size-control); padding: 0 var(--ds-space-lg); border: 0; border-radius: var(--ds-radius-button);
-  background: var(--button-bg); color: var(--button-text); font: var(--ds-font-button); cursor: pointer;
+  background: var(--button-bg); color: var(--button-text); font: var(--ds-font-button); text-decoration: none; cursor: pointer;
 }
 :is(.ds, [data-ds-theme]) .ds-button--primary {
   min-height: var(--ds-size-primary-button);
@@ -25,6 +39,10 @@
 .ds-field { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--ds-text-primary); }
 .ds-field-heading { position: relative; display: flex; align-items: center; gap: var(--ds-space-xs); }
 .ds-field-heading label { overflow-wrap: anywhere; }
+.ds-field-label--hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
 .ds-field-help-button, .ds-number-buttons button, .ds-calendar-trigger {
   display: grid; place-items: center; padding: 0; border: 0;
   background: transparent; color: var(--ds-text-secondary); cursor: pointer;
@@ -56,7 +74,17 @@
   color: var(--ds-text-placeholder);
 }
 .ds-control :is(input, textarea)::placeholder { color: var(--ds-text-placeholder); opacity: 1; }
-.ds-control :is(input, select, textarea)[aria-invalid="true"] { border-bottom-color: var(--ds-error-text); }
+.ds-control:not([data-locked], [data-variant="toolbar"]) :is(input, select, textarea):hover {
+  border-bottom-color: var(--ds-border-hover);
+}
+.ds-control[data-variant="toolbar"] select {
+  border-bottom: 0;
+  border-radius: var(--ds-radius-button);
+  background: var(--ds-surface-control);
+}
+.ds-control[data-variant="toolbar"] select:hover { background: var(--ds-surface-panel); }
+.ds-control :is(input, select, textarea)[aria-invalid="true"],
+.ds-control :is(input, select, textarea)[aria-invalid="true"]:hover { border-bottom-color: var(--ds-error-text); }
 .ds-control :is(select, [readonly], :disabled) { padding-inline-end: 40px; }
 .ds-control [readonly] {
   border-color: transparent; border-radius: var(--ds-radius-field);

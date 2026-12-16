@@ -1,0 +1,58 @@
+.ds-toast-region {
+  position: fixed;
+  z-index: 50;
+  inset-inline: var(--ds-space-lg);
+  inset-block-end: max(var(--ds-space-xl), env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.ds-toast-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ds-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-md);
+  max-inline-size: min(100%, 440px);
+  padding: var(--ds-space-sm) var(--ds-space-sm) var(--ds-space-sm) var(--ds-space-lg);
+  border-radius: var(--ds-radius-button);
+  background: var(--ds-success-surface);
+  color: var(--ds-success-text);
+  box-shadow: 0 8px 28px var(--ds-glass-shadow);
+  font: var(--ds-font-body);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  animation: ds-toast-enter 180ms ease-out;
+}
+
+.ds-toast[data-tone="error"] { background: var(--ds-error-surface); color: var(--ds-error-text); }
+.ds-toast > svg { flex: none; }
+.ds-toast button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: var(--ds-radius-field);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ds-toast button:hover { background: rgb(255 255 255 / 10%); }
+.ds-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+@keyframes ds-toast-enter {
+  from { transform: translateY(var(--ds-space-lg)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-toast { animation: none; }
+}

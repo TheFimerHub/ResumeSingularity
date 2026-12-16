@@ -1,17 +1,3 @@
-@font-face {
-  font-family: Stratos;
-  src: url('/fonts/stratos skyeng/STRATOSSKYENG-REGULAR.OTF') format('opentype');
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: Sansation;
-  src: url('/landing/assets/Sansation-Regular-CZpz0qAW.ttf') format('truetype');
-  font-weight: 400;
-  font-display: swap;
-}
-
 .ds {
   min-height: 100vh;
   background: var(--ds-surface-page);
@@ -89,10 +75,6 @@ body { margin: 0; }
 .ds-spec-grid > div > p { margin-top: var(--ds-space-xs); color: var(--ds-text-secondary); }
 .ds-feedback:empty { display: none; }
 
-.ds-status--success { --glass-tint: var(--ds-success-surface); --glass-text: var(--ds-success-text); }
-.ds-status--warning { --glass-tint: var(--ds-warning-surface); --glass-text: var(--ds-warning-text); }
-.ds-status--error { --glass-tint: var(--ds-error-surface); --glass-text: var(--ds-error-text); }
-.ds-status--info { --glass-tint: var(--ds-info-surface); --glass-text: var(--ds-info-text); }
 .ds-tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 237px), 1fr)); gap: var(--ds-space-lg); }
 .ds-icons {
   list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-sm);

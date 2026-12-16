@@ -38,20 +38,22 @@ function AccountMenu({ account, onSelect }) {
       }}>
       <summary aria-label={`Меню профиля · ${account.name}`}>
         <span className="ds-account-label">{account.name}<small>{account.role}</small></span>
-        <Icon name={account.avatar} source="product" size={40} />
+        {account.avatarSrc ? <img src={account.avatarSrc} alt="" width="40" height="40" />
+          : <Icon name={account.avatar} source="product" size={40} />}
       </summary>
       <ul>
-        {account.menu.map(item => (
-          <li key={item}><button type="button" onClick={() => { onSelect(item); closeMenu(); }}>{item}</button></li>
+        {account.menu.map(({ id, label }) => (
+          <li key={id}><button type="button" onClick={() => { closeMenu(); onSelect(id); }}>{label}</button></li>
         ))}
       </ul>
     </details>
   );
 }
 
-export function HeaderExample({ role, contrast = false, initialPage = '', showLabel = true }) {
-  const account = accounts[role];
-  const titleId = useId();
+export function ProductHeader({
+  account, pages, contrast, messagesActive, onHome, onNavigate, onMessages,
+  onAccountAction, onRegister, onLogin,
+}) {
   const navId = useId();
   const burger = useRef(null);
   const [expanded, setExpanded] = useState(false);
@@ -59,46 +61,61 @@ export function HeaderExample({ role, contrast = false, initialPage = '', showLa
     setExpanded(false);
     if (burger.current?.offsetWidth) burger.current.focus();
   }
+  return (
+    <header className="ds-product-header" onKeyDown={event => {
+      if (event.key === 'Escape' && expanded) closeNavigation();
+    }} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+    }}>
+      <button className="ds-product-logo" type="button" aria-label="Сингулярити Резюме · Главная" onClick={onHome}>
+        <img src={logo} width="95" height="31" alt="" />
+        <span>сингулярити<br />резюме</span>
+      </button>
+      {account ? (
+        <>
+          <button ref={burger} type="button" className="ds-nav-burger" aria-controls={navId}
+            aria-expanded={expanded} aria-label={expanded ? 'Закрыть навигацию' : 'Открыть навигацию'}
+            onClick={() => setExpanded(!expanded)}><span /><span /><span /></button>
+          <nav id={navId} data-open={expanded || undefined} className="ds-product-nav" aria-label={`Навигация · ${account.role}`} data-contrast={contrast || undefined}>
+            {pages.map(item => (
+              <button key={item.id} type="button" disabled={item.disabled} aria-current={item.active ? 'page' : undefined} onClick={(event) => { onNavigate(event, item); closeNavigation(); }}>{item.label}</button>
+            ))}
+          </nav>
+          <div className="ds-product-tools">
+            <button type="button" className="ds-product-messages" aria-label="Чаты"
+              aria-pressed={messagesActive} onClick={onMessages}>
+              <Icon name="chatsIco" source="product" size={20} />
+            </button>
+            <AccountMenu account={account} onSelect={onAccountAction} />
+          </div>
+        </>
+      ) : (
+        <div className="ds-product-auth">
+          <Button onClick={onRegister}>Регистрация</Button>
+          <Button variant="ghost" onClick={onLogin}>Войти</Button>
+        </div>
+      )}
+    </header>
+  );
+}
+
+export function HeaderExample({ role, contrast = false, initialPage = '', showLabel = true }) {
+  const account = accounts[role];
+  const titleId = useId();
   const [page, setPage] = useState(initialPage);
   const otherPage = page && account && !account.pages.includes(page) && page !== 'Сообщения';
 
   return (
     <section className="ds-header-example" aria-labelledby={showLabel ? titleId : undefined} data-role={account ? role : undefined}>
       {showLabel && <h4 id={titleId}>{account?.role ?? 'Гость'}</h4>}
-      <header className="ds-product-header" onKeyDown={event => {
-        if (event.key === 'Escape' && expanded) closeNavigation();
-      }} onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
-      }}>
-        <button className="ds-product-logo" type="button" aria-label="Сингулярити Резюме · Главная" onClick={() => setPage('')}>
-          <img src={logo} width="95" height="31" alt="" />
-          <span>сингулярити<br />резюме</span>
-        </button>
-        {account ? (
-          <>
-            <button ref={burger} type="button" className="ds-nav-burger" aria-controls={navId}
-              aria-expanded={expanded} aria-label={expanded ? 'Закрыть навигацию' : 'Открыть навигацию'}
-              onClick={() => setExpanded(!expanded)}><span /><span /><span /></button>
-            <nav id={navId} data-open={expanded || undefined} className="ds-product-nav" aria-label={`Навигация · ${account.role}`} data-contrast={contrast || undefined}>
-              {account.pages.map(item => (
-                <button key={item} type="button" aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); closeNavigation(); }}>{item}</button>
-              ))}
-            </nav>
-            <div className="ds-product-tools">
-              <button type="button" className="ds-product-messages" aria-label="Сообщения"
-                aria-pressed={page === 'Сообщения'} onClick={() => setPage(page === 'Сообщения' ? '' : 'Сообщения')}>
-                <Icon name="chatsIco" source="product" size={20} />
-              </button>
-              <AccountMenu account={account} onSelect={setPage} />
-            </div>
-          </>
-        ) : (
-          <div className="ds-product-auth">
-            <Button onClick={() => setPage('Регистрация')}>Регистрация</Button>
-            <Button variant="ghost" onClick={() => setPage('Войти')}>Войти</Button>
-          </div>
-        )}
-      </header>
+      <ProductHeader
+        account={account && { ...account, menu: account.menu.map(label => ({ id: label, label })) }}
+        pages={account?.pages.map(label => ({ id: label, label, active: page === label }))}
+        contrast={contrast} messagesActive={page === 'Сообщения'}
+        onHome={() => setPage('')} onNavigate={(_, item) => setPage(item.id)}
+        onMessages={() => setPage(page === 'Сообщения' ? '' : 'Сообщения')}
+        onAccountAction={setPage} onRegister={() => setPage('Регистрация')} onLogin={() => setPage('Войти')}
+      />
       {otherPage ? (
         <nav className="ds-product-crumbs" aria-label="Хлебные крошки">
           <button type="button" onClick={() => setPage('')}>Главная</button>

@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button, Card, Choice, Container, DialogExample, Field, Panel, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
+import { Toast } from './toast.jsx';
+import { ListPatternsDemo } from './list-patterns-demo.jsx';
 import { HeaderPatterns } from './header-pattern.jsx';
 import { StudentProfilePatterns } from './profile-patterns.jsx';
 import brandLogo from '../src/assets/logos/NewResumeLogo.svg';
@@ -10,7 +12,7 @@ import './showcase.css';
 
 const roles = { student: 'Студент', employer: 'Работодатель' };
 const groups = [
-  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
+  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['list-patterns', 'Вкладки и списки'], ['toasts', 'Уведомления'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
 ];
 const formats = [['', 'Не выбрано'], ['internship', 'Стажировка'], ['practice', 'Летняя практика'], ['project', 'Проект на семестр']];
 const cities = [['', 'Выберите город'], ['cheboksary', 'Чебоксары'], ['kazan', 'Казань'], ['moscow', 'Москва']];
@@ -149,6 +151,25 @@ function ChoicesDemo() {
   );
 }
 
+function ToastDemo() {
+  const [notification, setNotification] = useState(null);
+  const dismiss = useCallback(() => setNotification(null), []);
+
+  return (
+    <Panel title="Всплывающие уведомления" id="toasts">
+      <div className="ds-actions">
+        <Button variant="secondary" onClick={() => setNotification({ message: 'Заявка закрыта', tone: 'success' })}>
+          Показать подтверждение
+        </Button>
+        <Button variant="secondary" onClick={() => setNotification({ message: 'Не удалось закрыть заявку', tone: 'error' })}>
+          Показать ошибку
+        </Button>
+      </div>
+      <Toast notification={notification} onDismiss={dismiss} />
+    </Panel>
+  );
+}
+
 function PatternsDemo() {
   return (
     <>
@@ -268,6 +289,8 @@ export default function App() {
           <FieldsDemo />
           <ChoicesDemo />
           <PatternsDemo />
+          <ListPatternsDemo />
+          <ToastDemo />
           <HeaderPatterns />
           <StudentProfilePatterns />
           <IconsDemo />

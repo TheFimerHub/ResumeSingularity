@@ -72,7 +72,15 @@
 .ds-product-crumbs button { padding: 0; color: var(--ds-text-secondary); text-decoration: underline; }
 .ds-product-output:empty { display: none; }
 
-.ds-header-example { container-type: inline-size; }
+.ds-header-example, .ds-product-header-container { container-type: inline-size; }
+
+.ds-product-header-container .ds-product-header { border-bottom: 1px solid var(--ds-border-subtle); border-radius: 0; }
+.ds-product-header-container :is(button, summary):focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+.ds-account li button { font: var(--ds-font-body); }
+.ds-product-logo { font: var(--ds-font-body); }
 @container (max-width: 940px) {
   .ds-product-header { grid-template-columns: auto 1fr auto; gap: 4px; padding: 8px; }
   .ds-nav-burger {

@@ -2,16 +2,18 @@ import { useId, useRef, useState } from 'react';
 import selectArrow from '../src/assets/icons/resume-select-arrow.svg';
 import { Icon } from './icons/index.jsx';
 import searchIcon from '../src/assets/icons/searchIcon.svg';
+import './tokens.css';
 import './components.css';
 import './tags.css';
 import './tag-search.css';
 
-export function Button({ children, variant = 'primary', className = '', busy = false, disabled, ...props }) {
+export function Button({ as: Element = 'button', children, variant = 'primary', className = '', busy = false, disabled, ...props }) {
+  const buttonProps = Element === 'button' ? { type: 'button', disabled: disabled || busy } : {};
   return (
-    <button type="button" className={`ds-button ds-button--${variant} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
+    <Element className={`ds-button ds-button--${variant} ${className}`} aria-busy={busy || undefined} {...buttonProps} {...props}>
       {busy && <span className="ds-spinner" aria-hidden="true" />}
       {children}
-    </button>
+    </Element>
   );
 }
 
@@ -31,7 +33,7 @@ function FieldHelp({ id, children }) {
   );
 }
 
-export function Field({ id, label, hint, help, error, prefix, options, disabled, readOnly, required, rows, onStepValue, calendar = false, ...props }) {
+export function Field({ id, label, hideLabel = false, variant = 'default', hint, help, error, prefix, options, disabled, readOnly, required, rows, onStepValue, calendar = false, ...props }) {
   const generatedId = useId();
   const inputRef = useRef(null);
   const fieldId = id ?? generatedId;
@@ -60,10 +62,10 @@ export function Field({ id, label, hint, help, error, prefix, options, disabled,
   return (
     <div className="ds-field" data-disabled={disabled || undefined}>
       <div className="ds-field-heading">
-        <label htmlFor={fieldId}>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</label>
+        <label htmlFor={fieldId} className={hideLabel ? 'ds-field-label--hidden' : undefined}>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</label>
         {help && <FieldHelp id={`${fieldId}-help`}>{help}</FieldHelp>}
       </div>
-      <div className="ds-control" data-locked={locked || undefined} data-stepper={hasStepper || undefined} data-calendar={hasCalendar || undefined}>
+      <div className="ds-control" data-variant={variant} data-locked={locked || undefined} data-stepper={hasStepper || undefined} data-calendar={hasCalendar || undefined}>
         {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
         {options ? (
           <select {...inputProps}>
@@ -124,10 +126,10 @@ export function Tag({ children, selected, onClick, onRemove }) {
 
 const statusIcons = { neutral: 'draft', success: 'check', warning: 'clock', error: 'warning', info: 'info' };
 
-export function Status({ tone = 'neutral', children }) {
+export function Status({ tone = 'neutral', icon = statusIcons[tone], children }) {
   return (
     <span className={`ds-status ds-status--${tone}`}>
-      <Icon name={statusIcons[tone]} size={16} />{children}
+      {icon && <Icon name={icon} size={16} />}{children}
     </span>
   );
 }
@@ -181,8 +183,8 @@ export function Panel({ title, id, children }) {
   return <section className="ds-panel" id={id}><h3>{title}</h3>{children}</section>;
 }
 
-export function Card({ variant = 'standard', className = '', children }) {
-  return <article className={`ds-card ds-card--${variant} ${className}`}>{children}</article>;
+export function Card({ variant = 'standard', className = '', children, ...props }) {
+  return <article className={`ds-card ds-card--${variant} ${className}`} {...props}>{children}</article>;
 }
 
 export function Container({ variant = 'flat', children }) {
