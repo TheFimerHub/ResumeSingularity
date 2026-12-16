@@ -225,6 +225,7 @@ export default function App() {
           <nav aria-label="Разделы дизайн-системы">
             <a href="#components">Компоненты</a>
             <a href="#foundations">Основы</a>
+            <a href="?preview=resume">Резюме студента</a>
           </nav>
         </div>
       </header>

@@ -18,7 +18,7 @@ const entries = [
     type: 'work', category: 'Опыт работы', title: 'Дизайнер интерфейсов',
     organization: 'Дизайн-студия', period: 'Июль 2025 — сейчас',
     subtitle: 'Интерфейсы кабинета и дизайн-система',
-    href: folders[0].href, linkLabel: 'Портфолио студии',
+    href: folders[0].href, linkLabel: 'Ссылка на материалы',
     description: 'Проектирую интерфейсы кабинета, собираю интерактивные прототипы и готовлю компоненты к передаче в разработку.',
   },
   {
@@ -35,7 +35,7 @@ const entries = [
   {
     type: 'course', category: 'Онлайн-курс', title: 'Дизайн интерфейсов',
     organization: 'Skypro', period: '9 месяцев',
-    href: 'https://sky.pro/', linkLabel: 'Сайт школы',
+    href: 'https://sky.pro/', linkLabel: 'Ссылка на организацию',
   },
 ];
 
@@ -70,21 +70,34 @@ export function ResumeEntry({ type, category, title, organization, period, subti
   );
 }
 
+export function PortfolioGrid() {
+  return (
+    <div className="ds-folder-grid">
+      {folders.map(folder => <PortfolioFolder key={folder.title} {...folder} />)}
+    </div>
+  );
+}
+
+export function ResumeEntries({ types }) {
+  const visible = types ? entries.filter(entry => types.includes(entry.type)) : entries;
+  return (
+    <div className="ds-pairs ds-resume-entries">
+      {visible.map(entry => <ResumeEntry key={entry.type} {...entry} />)}
+    </div>
+  );
+}
+
 export function StudentProfilePatterns() {
   return (
     <Panel title="Профиль студента" id="student-profile">
       <div className="ds-profile-patterns" data-role="student">
         <div className="ds-spec-group">
           <h4><Icon name="folder" source="product" size={16} />Портфолио</h4>
-          <div className="ds-folder-grid">
-            {folders.map(folder => <PortfolioFolder key={folder.title} {...folder} />)}
-          </div>
+          <PortfolioGrid />
         </div>
         <div className="ds-spec-group">
           <h4><Icon name="exp" source="product" size={16} />Опыт и образование</h4>
-          <div className="ds-pairs">
-            {entries.map(entry => <ResumeEntry key={entry.type} {...entry} />)}
-          </div>
+          <ResumeEntries />
         </div>
       </div>
     </Panel>

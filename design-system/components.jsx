@@ -47,7 +47,7 @@ export function Tag({ children, selected, onClick, onRemove }) {
   if (onRemove) {
     return (
       <button type="button" className="ds-tag ds-tag--selected" onClick={onRemove} aria-label={`Убрать «${children}»`}>
-        <Icon name="check" size={16} />{children}<Icon name="close" size={16} />
+        {children}<Icon name="close" size={16} />
       </button>
     );
   }

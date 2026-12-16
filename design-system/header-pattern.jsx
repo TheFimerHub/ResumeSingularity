@@ -49,7 +49,7 @@ function AccountMenu({ account, onSelect }) {
   );
 }
 
-export function HeaderExample({ role, contrast = false }) {
+export function HeaderExample({ role, contrast = false, initialPage = '', showLabel = true }) {
   const account = accounts[role];
   const titleId = useId();
   const navId = useId();
@@ -59,12 +59,12 @@ export function HeaderExample({ role, contrast = false }) {
     setExpanded(false);
     if (burger.current?.offsetWidth) burger.current.focus();
   }
-  const [page, setPage] = useState('');
+  const [page, setPage] = useState(initialPage);
   const otherPage = page && account && !account.pages.includes(page) && page !== 'Сообщения';
 
   return (
-    <section className="ds-header-example" aria-labelledby={titleId} data-role={account ? role : undefined}>
-      <h4 id={titleId}>{account?.role ?? 'Гость'}</h4>
+    <section className="ds-header-example" aria-labelledby={showLabel ? titleId : undefined} data-role={account ? role : undefined}>
+      {showLabel && <h4 id={titleId}>{account?.role ?? 'Гость'}</h4>}
       <header className="ds-product-header" onKeyDown={event => {
         if (event.key === 'Escape' && expanded) closeNavigation();
       }} onBlur={event => {
@@ -104,7 +104,7 @@ export function HeaderExample({ role, contrast = false }) {
           <button type="button" onClick={() => setPage('')}>Главная</button>
           <span aria-hidden="true">/</span><span aria-current="page">{page}</span>
         </nav>
-      ) : <output className="ds-product-output">{page}</output>}
+      ) : <output className="ds-product-output">{page === initialPage ? '' : page}</output>}
     </section>
   );
 }

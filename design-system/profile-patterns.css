@@ -15,14 +15,16 @@
   display: grid; gap: var(--ds-space-xs); overflow-wrap: anywhere;
 }
 .ds-portfolio-folder-label strong { font-weight: 400; }
-.ds-portfolio-folder:hover strong { text-decoration: underline; }
+@media (hover: hover) {
+  .ds-portfolio-folder:hover img { filter: brightness(1.055); }
+}
 
-.ds-profile-patterns .ds-pairs { gap: var(--ds-space-xl); }
-.ds-card--resume {
-  gap: var(--ds-space-md);
-  padding: clamp(20px, 3vw, 32px);
+.ds-pairs.ds-resume-entries { gap: var(--ds-space-2xl); }
+.ds-card.ds-card--resume {
+  gap: var(--ds-space-lg);
+  padding: clamp(28px, 4vw, 48px);
   border: 1px solid color-mix(in srgb, var(--ds-border-control) 38%, transparent);
-  border-radius: var(--ds-radius-panel);
+  border-radius: 32px;
   background: var(--ds-resume-surface);
 }
 .ds-card--resume-work { --ds-resume-surface: var(--ds-surface-control); --ds-resume-label: var(--ds-warning-text); }
