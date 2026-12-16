@@ -54,7 +54,6 @@
   --ds-warning-surface: var(--ds-amber-950);
   --ds-info-text: var(--ds-blue-200);
   --ds-info-surface: var(--ds-blue-950);
-  --ds-focus: var(--ds-accent-solid);
   --ds-glass-glint: rgb(255 255 255 / 27%);
   --ds-glass-shadow: rgb(0 0 0 / 28%);
   --ds-glass-fallback: var(--ds-surface-raised);
@@ -77,6 +76,8 @@
   --ds-font-title: 400 32px/40px Stratos, Arial, sans-serif;
   --ds-font-heading: 400 20px/28px Stratos, Arial, sans-serif;
 }
+
+.ds[data-role], .ds [data-role] { --ds-focus: var(--ds-accent-solid); }
 
 .ds [data-role="student"], .ds[data-role="student"] {
   --ds-accent-solid: var(--ds-blue-400);

@@ -121,7 +121,7 @@ body { margin: 0; }
 .ds-control :is(input, select) {
   width: 100%; min-width: 0; min-height: var(--ds-size-control);
   border: 0; border-bottom: 2px solid var(--ds-border-control);
-  border-radius: var(--ds-radius-field) var(--ds-radius-field) 0 0;
+  border-radius: var(--ds-radius-field);
   padding: 0 var(--ds-space-md); background: var(--ds-surface-filled); color: var(--ds-text-primary);
 }
 .ds-control :is(input, select):where(:placeholder-shown, :has(option[value=""]:checked)) {
@@ -206,14 +206,11 @@ button.ds-tag:hover { background: var(--ds-surface-hover); }
   box-shadow: inset 0 1px 1px var(--ds-glass-glint), inset 0 -2px 4px var(--ds-glass-shadow);
 }
 .ds-switch-thumb {
-  display: grid; place-items: center; width: 20px; height: 20px; flex: none;
+  width: 20px; height: 20px; flex: none;
   border-radius: 50%; background: linear-gradient(var(--ds-white), var(--ds-neutral-250));
-  color: var(--ds-text-on-primary);
   box-shadow: 0 2px 4px var(--ds-glass-shadow);
   transition: transform 160ms ease-out;
 }
-.ds-switch-thumb svg { grid-area: 1 / 1; }
-.ds-switch-thumb svg:first-child { visibility: hidden; }
 .ds-choice input:checked + .ds-switch-track {
   border-color: transparent;
   background: linear-gradient(145deg, var(--ds-accent-text), var(--ds-accent-solid));
@@ -310,7 +307,7 @@ button.ds-tag:hover { background: var(--ds-surface-hover); }
   .ds-control :is(input, select) { border-bottom-color: ButtonText; }
   .ds-control :is(:disabled, [readonly]) { border-bottom-color: transparent; }
   .ds-switch-track { border-color: ButtonText; }
-  .ds-switch-thumb { background: ButtonText; color: ButtonFace; forced-color-adjust: none; }
+  .ds-switch-thumb { background: ButtonText; forced-color-adjust: none; }
   .ds-choice input:checked + .ds-switch-track { border-color: Highlight; }
   .ds-choice input:disabled + .ds-switch-track { border-color: GrayText; }
 }

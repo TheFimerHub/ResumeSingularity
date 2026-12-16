@@ -1,0 +1,39 @@
+.ds-profile-patterns { display: grid; gap: var(--ds-space-lg); }
+.ds-profile-patterns h4 { display: flex; align-items: center; gap: var(--ds-space-sm); }
+.ds-profile-patterns h4 img { object-fit: contain; }
+.ds-folder-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--ds-space-lg); align-items: end;
+}
+.ds .ds-portfolio-folder {
+  position: relative; display: block; min-width: 0;
+  border-radius: var(--ds-radius-button); color: var(--ds-text-on-primary);
+}
+.ds-portfolio-folder img { display: block; width: 100%; height: auto; }
+.ds-portfolio-folder-label {
+  position: absolute; inset: auto var(--ds-space-lg) var(--ds-space-lg);
+  display: grid; gap: var(--ds-space-xs); overflow-wrap: anywhere;
+}
+.ds-portfolio-folder-label strong { font-weight: 400; }
+.ds-portfolio-folder:hover strong { text-decoration: underline; }
+
+.ds-card--resume { background: var(--ds-resume-surface); }
+.ds-card--resume-work { --ds-resume-surface: var(--ds-surface-raised); --ds-resume-label: var(--ds-warning-text); }
+.ds-card--resume-project { --ds-resume-surface: var(--ds-surface-raised); --ds-resume-label: var(--ds-pink-200); }
+.ds-card--resume-education { --ds-resume-surface: var(--ds-info-surface); --ds-resume-label: var(--ds-info-text); }
+.ds-card--resume-course { --ds-resume-surface: var(--ds-success-surface); --ds-resume-label: var(--ds-success-text); }
+.ds-resume-meta { display: flex; flex-wrap: wrap; gap: var(--ds-space-xs) var(--ds-space-md); }
+.ds-card--resume h5 { margin: 0; font: var(--ds-font-heading); }
+.ds-resume-details summary, .ds a.ds-resume-link {
+  width: fit-content; color: var(--ds-accent-text); cursor: pointer;
+}
+.ds a.ds-resume-link { text-decoration: underline; text-underline-offset: 3px; }
+.ds-resume-details summary { text-underline-offset: 3px; }
+.ds-resume-details summary:hover { text-decoration: underline; }
+.ds-resume-details:not([open]) summary span:last-child,
+.ds-resume-details[open] summary span:first-child { display: none; }
+.ds-resume-details p { margin-block-start: var(--ds-space-sm); }
+.ds-resume-category {
+  width: fit-content; padding: var(--ds-space-xs) var(--ds-space-md); border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-page); color: var(--ds-resume-label);
+}

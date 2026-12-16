@@ -77,7 +77,7 @@ export function Choice({ children, type = 'checkbox', switchStyle = false, ...pr
       <input type={type} role={switchStyle ? 'switch' : undefined} {...props} />
       {switchStyle && (
         <span className="ds-switch-track" aria-hidden="true">
-          <span className="ds-switch-thumb"><Icon name="check" size={13} /><Icon name="close" size={13} /></span>
+          <span className="ds-switch-thumb" />
         </span>
       )}
       {children}
@@ -105,8 +105,8 @@ export function Panel({ title, id, children }) {
   return <section className="ds-panel" id={id}><h3>{title}</h3>{children}</section>;
 }
 
-export function Card({ variant = 'standard', children }) {
-  return <article className={`ds-card ds-card--${variant}`}>{children}</article>;
+export function Card({ variant = 'standard', className = '', children }) {
+  return <article className={`ds-card ds-card--${variant} ${className}`}>{children}</article>;
 }
 
 export function Container({ variant = 'flat', children }) {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Choice, Container, DialogExample, Field, Panel, Status, Stepper, Tag } from './components.jsx';
+import { StudentProfilePatterns } from './profile-patterns.jsx';
 import brandLogo from '../src/assets/logos/NewResumeLogo.svg';
 import { Icon } from './icons/index.jsx';
 import { lightBackgroundIcons, newIconNames, productIcons } from './icons/catalog.js';
@@ -8,7 +9,7 @@ import './showcase.css';
 
 const roles = { student: 'Студент', employer: 'Работодатель' };
 const groups = [
-  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['icons', 'Иконки'],
+  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
 ];
 const formats = [['', 'Не выбрано'], ['internship', 'Стажировка'], ['practice', 'Летняя практика'], ['project', 'Проект на семестр']];
 const cities = [['', 'Выберите город'], ['cheboksary', 'Чебоксары'], ['kazan', 'Казань'], ['moscow', 'Москва']];
@@ -254,6 +255,7 @@ export default function App() {
           <FieldsDemo />
           <ChoicesDemo />
           <PatternsDemo />
+          <StudentProfilePatterns />
           <IconsDemo />
         </section>
         <section id="foundations" className="ds-gallery" aria-labelledby="foundations-title">
