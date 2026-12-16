@@ -12,7 +12,6 @@ export const REQUEST_STATUS_META = {
     DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'neutral' },
     OPEN: { label: REQUEST_STATUS.OPEN, tone: 'success' },
     CLOSED: { label: REQUEST_STATUS.CLOSED, tone: 'neutral', icon: 'close' },
-    ARCHIVED: { label: REQUEST_STATUS.ARCHIVED, tone: 'neutral', icon: null },
 };
 
 export const RESPONSE_STATUS_META = {
@@ -21,8 +20,10 @@ export const RESPONSE_STATUS_META = {
     REJECTED: { label: RESPONSE_STATUS.REJECTED, tone: 'error' },
 };
 
+export const requestDisplayStatus = (status) => status === 'ARCHIVED' ? 'CLOSED' : status;
+
 export const requestStatusMeta = (status) => (
-    REQUEST_STATUS_META[status] || {
+    REQUEST_STATUS_META[requestDisplayStatus(status)] || {
         label: labelOf(REQUEST_STATUS, status, 'Не указан'),
         tone: 'neutral',
     }

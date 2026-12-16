@@ -1,3 +1,4 @@
+import { requestDisplayStatus } from '../components/recruitment/requests/requestUtils.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
@@ -8,7 +9,6 @@ import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
-    archiveRecruitmentRequest,
     closeRecruitmentRequest,
     getRecruitmentRequest,
     listCatalogCities,
@@ -319,34 +319,6 @@ const RecruitmentRequestPage = () => {
         }
     }
 
-    async function handleArchive() {
-        setSaving(true);
-        setNotice('');
-        setError('');
-        try {
-            await archiveRecruitmentRequest(id);
-            setNotice('Заявка в архиве');
-            await load();
-            logDebug109(() => ({
-                scenario: 'request.manage',
-                stage: 'request.archive.result',
-                ok: true,
-                ids: { requestId: id },
-            }));
-        } catch (err) {
-            setError(err.message || 'Не удалось отправить в архив');
-            logDebug109(() => ({
-                scenario: 'request.manage',
-                stage: 'request.archive.result',
-                ok: false,
-                errorType: errorTypeOf(err),
-                ids: { requestId: id },
-            }));
-        } finally {
-            setSaving(false);
-        }
-    }
-
     async function handleRespond() {
         if (!isStudent || !ownResponseKnown || ownResponse || !cardId || !open) return;
         setSaving(true);
@@ -453,13 +425,13 @@ const RecruitmentRequestPage = () => {
                     <article className="catalog__article">
                         <header className="catalog__head">
                             <div className="catalog__headText">
-                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, request.status)}</p>
+                                <p className="catalog__eyebrow">{labelOf(REQUEST_STATUS, isRecruiter ? requestDisplayStatus(request.status) : request.status)}</p>
                                 <h1 className="catalog__title">{requestTitle(request, specialities)}</h1>
                                 <p className="catalog__lead">
                                     Нужно {needed} · принято {accepted} · формат: {labelOf(COOPERATION_FORMAT, request.cooperationFormat)}
                                 </p>
                             </div>
-                            {canManage && !archived ? (
+                            {canManage && (draft || open) ? (
                                 <div className="catalog__actions">
                                     {draft ? (
                                         <button
@@ -479,16 +451,6 @@ const RecruitmentRequestPage = () => {
                                             onClick={handleClose}
                                         >
                                             Закрыть
-                                        </button>
-                                    ) : null}
-                                    {!draft && (open || request.status === 'CLOSED') ? (
-                                        <button
-                                            type="button"
-                                            className="catalog__btn catalog__btn--quiet"
-                                            disabled={saving}
-                                            onClick={handleArchive}
-                                        >
-                                            В архив
                                         </button>
                                     ) : null}
                                 </div>

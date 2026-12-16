@@ -26,16 +26,14 @@ const RequestCard = ({
     responsesCount,
     responsesState = 'loading',
     onOpenResponses,
-    onArchive,
     onClose,
-    archiving,
+    closing,
 }) => {
     const { id, status: requestStatus } = request;
     const status = requestStatusMeta(requestStatus);
     const title = requestTitle(request, specialities);
     const requestPath = `/recruitment-requests/${encodeURIComponent(String(id))}`;
     const isDraft = requestStatus === 'DRAFT';
-    const canArchive = requestStatus === 'OPEN' || requestStatus === 'CLOSED';
     const hasResponses = responsesState === 'ok' && responsesCount > 0;
 
     return (
@@ -65,7 +63,7 @@ const RequestCard = ({
                     <span className="requestsList__responseMessage">{responsesMessages[responsesState]}</span>
                 ))}
 
-                <ActionMenu label={`Действия с заявкой «${title}»`} disabled={archiving}>
+                <ActionMenu label={`Действия с заявкой «${title}»`} disabled={closing}>
                     {(closeMenu) => (
                         <>
                             <Link to={requestPath}>{requestStatus === 'ARCHIVED' ? 'Открыть заявку' : 'Редактировать'}</Link>
@@ -75,9 +73,6 @@ const RequestCard = ({
                                 </button>
                             )}
                             <button type="button" disabled title="Удаление пока не поддерживается API">Удалить навсегда</button>
-                            {canArchive && (
-                                <button type="button" onClick={() => { closeMenu(); onArchive(request); }}>В архив</button>
-                            )}
                         </>
                     )}
                 </ActionMenu>

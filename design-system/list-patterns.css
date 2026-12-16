@@ -63,6 +63,7 @@
 
 .ds-list-filters .ds-button {
   min-height: 36px;
+  font: var(--ds-font-body);
   border-radius: var(--ds-radius-field);
   color: var(--ds-text-secondary);
 }
