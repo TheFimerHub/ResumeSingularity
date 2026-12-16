@@ -222,6 +222,10 @@ const RecruiterRequestsPage = () => {
         responsesPanel.current?.focus();
     }, [tab]);
 
+    const newResponseCount = responses.filter((response) => (
+        response.status === 'PENDING' && response.request?.status === 'OPEN'
+    )).length;
+
     const responseCounts = useMemo(() => {
         const counts = {};
         responses.forEach((response) => {
@@ -411,7 +415,7 @@ const RecruiterRequestsPage = () => {
                     onChange={handleTabChange}
                     items={[
                         { id: 'requests', label: 'Заявки' },
-                        { id: 'responses', label: 'Все отклики', icon: inbox, count: responses.length },
+                        { id: 'responses', label: 'Все отклики', icon: inbox, count: newResponseCount },
                     ]}
                 />
 

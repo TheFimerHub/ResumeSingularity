@@ -66,9 +66,9 @@ export function Tag({ children, selected, onClick, onRemove }) {
 
 const statusIcons = { neutral: 'draft', success: 'check', warning: 'clock', error: 'warning', info: 'info' };
 
-export function Status({ tone = 'neutral', icon = statusIcons[tone], children }) {
+export function Status({ tone = 'neutral', variant = 'badge', icon = statusIcons[tone], children }) {
   return (
-    <span className={`ds-status ds-status--${tone}`}>
+    <span className={`ds-status ds-status--${tone} ds-status--${variant}`}>
       {icon && <Icon name={icon} size={16} />}{children}
     </span>
   );

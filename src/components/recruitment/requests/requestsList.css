@@ -154,32 +154,28 @@
 
 .requestsList__scope strong { color: var(--ds-text-primary); }
 
-.requestsList__responseList {
-    display: grid;
-    gap: var(--ds-space-sm);
-    list-style: none;
+.requestsList__responseTable {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    text-align: start;
 }
 
-.requestsList__responseHead,
-.requestsList__responseRow {
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 156px 116px 230px;
-    gap: var(--ds-space-md);
-    align-items: center;
-    padding: var(--ds-space-md) var(--ds-space-lg);
-}
-
-.requestsList__responseHead {
-    padding-block: var(--ds-space-sm);
-    color: var(--ds-text-secondary);
-}
-
-.requestsList__responseRow {
-    border: 1px solid var(--ds-border-subtle);
-    border-radius: var(--ds-radius-button);
-    background: var(--ds-surface-panel);
+.requestsList__responseTable :is(th, td) {
+    padding: var(--ds-space-lg) var(--ds-space-sm);
+    border-bottom: 1px solid var(--ds-border-subtle);
+    text-align: start;
+    vertical-align: middle;
     overflow-wrap: anywhere;
 }
+
+.requestsList__responseTable :is(th, td):first-child { padding-inline-start: 0; }
+.requestsList__responseTable :is(th, td):last-child { padding-inline-end: 0; text-align: end; }
+.requestsList__responseHead th { padding-block: var(--ds-space-sm); color: var(--ds-text-secondary); font-weight: 400; }
+.requestsList__responseHead th:nth-child(1) { width: 26%; }
+.requestsList__responseHead th:nth-child(3) { width: 152px; }
+.requestsList__responseHead th:nth-child(4) { width: 128px; }
+.requestsList__responseHead th:nth-child(5) { width: 220px; }
 
 .requestsList__student {
     display: flex;
@@ -197,13 +193,9 @@
     inline-size: 42px;
     block-size: 42px;
     border-radius: 50%;
-    background: var(--ds-accent-subtle);
-    color: var(--ds-accent-text);
+    background: var(--ds-surface-panel);
+    color: var(--ds-text-secondary);
 }
-
-.requestsList__avatar[data-tone="2"] { background: var(--ds-info-surface); color: var(--ds-info-text); }
-.requestsList__avatar[data-tone="3"] { background: var(--ds-success-surface); color: var(--ds-success-text); }
-.requestsList__avatar[data-tone="4"] { background: var(--ds-warning-surface); color: var(--ds-warning-text); }
 
 .requestsList__rowActions,
 .requestsList__decision {
@@ -214,19 +206,34 @@
 }
 
 .requestsList__rowActions { justify-content: flex-end; }
-.requestsList__rowActions .requestsList__message { padding-inline: var(--ds-space-md); }
 
 @media (max-width: 965px) {
-    .requestsList__responseHead { display: none; }
+    .requestsList__responseTable,
+    .requestsList__responseTable tbody { display: block; }
+    .requestsList__responseHead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
     .requestsList__responseRow {
+        display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas: "student status" "request date" "actions actions";
+        gap: var(--ds-space-sm) var(--ds-space-md);
+        align-items: center;
+        padding-block: var(--ds-space-lg);
+        border-bottom: 1px solid var(--ds-border-subtle);
     }
-    .requestsList__student { grid-area: student; }
+    .requestsList__responseTable td { padding: 0; border: 0; }
+    .requestsList__studentCell { grid-area: student; }
     .requestsList__responseRequest { grid-area: request; }
     .requestsList__responseStatus { grid-area: status; }
     .requestsList__responseDate { grid-area: date; }
-    .requestsList__rowActions { grid-area: actions; justify-content: flex-start; }
+    .requestsList__actionsCell { grid-area: actions; }
+    .requestsList__rowActions { justify-content: flex-start; }
 }
 
 @media (max-width: 850px) {
@@ -246,5 +253,5 @@
         grid-template-columns: minmax(0, 1fr) minmax(0, auto);
         grid-template-areas: "student student" "request request" "status date" "actions actions";
     }
-    .requestsList__responseDate { text-align: end; }
+    .requestsList__responseTable .requestsList__responseDate { text-align: end; }
 }
