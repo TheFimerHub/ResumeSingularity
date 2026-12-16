@@ -17,11 +17,15 @@ const entries = [
   {
     type: 'work', category: 'Опыт работы', title: 'Дизайнер интерфейсов',
     organization: 'Дизайн-студия', period: 'Июль 2025 — сейчас',
+    subtitle: 'Интерфейсы кабинета и дизайн-система',
+    href: folders[0].href, linkLabel: 'Портфолио студии',
     description: 'Проектирую интерфейсы кабинета, собираю интерактивные прототипы и готовлю компоненты к передаче в разработку.',
   },
   {
     type: 'project', category: 'Проект', title: 'Дизайн для студенческого медиа',
     organization: 'Учебная команда', period: '1 месяц',
+    subtitle: 'Визуальный стиль и шаблоны для публикаций',
+    href: folders[2].href, linkLabel: 'Материалы проекта',
     description: 'Разработала визуальный стиль канала и шаблоны для публикаций.',
   },
   {
@@ -47,14 +51,16 @@ export function PortfolioFolder({ title, description, href, image, height }) {
   );
 }
 
-export function ResumeEntry({ type, category, title, organization, period, description, href, linkLabel }) {
+export function ResumeEntry({ type, category, title, organization, period, subtitle, description, href, linkLabel }) {
   return (
     <Card variant="resume" className={`ds-card--resume-${type}`}>
       <p className="ds-resume-meta"><span>{organization}</span><span>{period}</span></p>
       <h5>{title}</h5>
       {description && (
         <details className="ds-resume-details">
-          <summary><span>Подробнее</span><span>Свернуть</span></summary>
+          <summary>
+            <span>{subtitle || 'Подробнее'}</span><Icon name="arrow_select" source="product" size={16} />
+          </summary>
           <p>{description}</p>
         </details>
       )}

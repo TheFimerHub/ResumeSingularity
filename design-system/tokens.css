@@ -42,8 +42,8 @@
   --ds-text-disabled: var(--ds-neutral-350);
   --ds-text-on-primary: var(--ds-neutral-950);
   --ds-action-primary: var(--ds-white);
-  --ds-action-primary-hover: var(--ds-neutral-50);
-  --ds-action-primary-pressed: var(--ds-neutral-100);
+  --ds-action-primary-hover: #e6e9f0;
+  --ds-action-primary-pressed: #c0c6d1;
   --ds-action-secondary: var(--ds-neutral-700);
   --ds-action-secondary-hover: var(--ds-neutral-650);
   --ds-action-secondary-pressed: var(--ds-neutral-800);

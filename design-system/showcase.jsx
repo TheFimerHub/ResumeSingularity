@@ -155,10 +155,10 @@ function PatternsDemo() {
         <div className="ds-tile-grid">
           <Card>
             <div className="ds-card-head">
-              <span className="ds-avatar" aria-hidden="true">АП</span>
-              <div><h4>Анна Павлова</h4><p>Дизайнер · Чебоксары</p></div>
+              <Icon name="partner-avatar" source="product" size={48} />
+              <div><h4>Анна Павлова</h4><p>Работодатель · Чебоксары</p></div>
             </div>
-            <p>Профиль студента</p>
+            <p>Профиль работодателя</p>
           </Card>
           <Card variant="accent">
             <div className="ds-card-head"><Icon name="briefcase" /><h4>Дизайнер интерфейсов</h4></div>
@@ -282,7 +282,7 @@ export default function App() {
               </div>
               <dl className="ds-size-list">
                 <dt>Базовые отступы</dt><dd>4, 8, 12, 16, 24, 32 px</dd>
-                <dt>Основная кнопка</dt><dd>46 px высота · 46 px по бокам</dd>
+                <dt>Основная кнопка</dt><dd>46 px высота · 32 px по бокам</dd>
                 <dt>Поля</dt><dd>44 px</dd>
                 <dt>Радиусы поля, кнопки и панели</dt><dd>8, 12, 24 px</dd>
               </dl>

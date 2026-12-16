@@ -17,23 +17,33 @@
 .ds-portfolio-folder-label strong { font-weight: 400; }
 .ds-portfolio-folder:hover strong { text-decoration: underline; }
 
-.ds-card--resume { background: var(--ds-resume-surface); }
-.ds-card--resume-work { --ds-resume-surface: var(--ds-surface-raised); --ds-resume-label: var(--ds-warning-text); }
-.ds-card--resume-project { --ds-resume-surface: var(--ds-surface-raised); --ds-resume-label: var(--ds-pink-200); }
+.ds-profile-patterns .ds-pairs { gap: var(--ds-space-xl); }
+.ds-card--resume {
+  gap: var(--ds-space-md);
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid color-mix(in srgb, var(--ds-border-control) 38%, transparent);
+  border-radius: var(--ds-radius-panel);
+  background: var(--ds-resume-surface);
+}
+.ds-card--resume-work { --ds-resume-surface: var(--ds-surface-control); --ds-resume-label: var(--ds-warning-text); }
+.ds-card--resume-project { --ds-resume-surface: var(--ds-surface-control); --ds-resume-label: var(--ds-pink-200); }
 .ds-card--resume-education { --ds-resume-surface: var(--ds-info-surface); --ds-resume-label: var(--ds-info-text); }
 .ds-card--resume-course { --ds-resume-surface: var(--ds-success-surface); --ds-resume-label: var(--ds-success-text); }
 .ds-resume-meta { display: flex; flex-wrap: wrap; gap: var(--ds-space-xs) var(--ds-space-md); }
-.ds-card--resume h5 { margin: 0; font: var(--ds-font-heading); }
+.ds-card--resume h5 { margin: 0; font: 400 16px/24px Stratos, Arial, sans-serif; }
 .ds-resume-details summary, .ds a.ds-resume-link {
   width: fit-content; color: var(--ds-accent-text); cursor: pointer;
 }
 .ds a.ds-resume-link { text-decoration: underline; text-underline-offset: 3px; }
-.ds-resume-details summary { text-underline-offset: 3px; }
-.ds-resume-details summary:hover { text-decoration: underline; }
-.ds-resume-details:not([open]) summary span:last-child,
-.ds-resume-details[open] summary span:first-child { display: none; }
+.ds-resume-details summary {
+  display: flex; align-items: center; gap: var(--ds-space-sm);
+  color: var(--ds-text-secondary); list-style: none;
+}
+.ds-resume-details summary::-webkit-details-marker { display: none; }
+.ds-resume-details summary:hover { color: var(--ds-text-primary); }
+.ds-resume-details[open] summary img { transform: rotate(180deg); }
 .ds-resume-details p { margin-block-start: var(--ds-space-sm); }
 .ds-resume-category {
   width: fit-content; padding: var(--ds-space-xs) var(--ds-space-md); border-radius: var(--ds-radius-pill);
-  background: var(--ds-surface-page); color: var(--ds-resume-label);
+  background: color-mix(in srgb, var(--ds-resume-label) 10%, transparent); color: var(--ds-resume-label);
 }

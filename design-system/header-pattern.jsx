@@ -52,22 +52,36 @@ function AccountMenu({ account, onSelect }) {
 export function HeaderExample({ role, contrast = false }) {
   const account = accounts[role];
   const titleId = useId();
+  const navId = useId();
+  const burger = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  function closeNavigation() {
+    setExpanded(false);
+    if (burger.current?.offsetWidth) burger.current.focus();
+  }
   const [page, setPage] = useState('');
   const otherPage = page && account && !account.pages.includes(page) && page !== 'Сообщения';
 
   return (
     <section className="ds-header-example" aria-labelledby={titleId} data-role={account ? role : undefined}>
       <h4 id={titleId}>{account?.role ?? 'Гость'}</h4>
-      <header className="ds-product-header">
+      <header className="ds-product-header" onKeyDown={event => {
+        if (event.key === 'Escape' && expanded) closeNavigation();
+      }} onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+      }}>
         <button className="ds-product-logo" type="button" aria-label="Сингулярити Резюме · Главная" onClick={() => setPage('')}>
           <img src={logo} width="95" height="31" alt="" />
           <span>сингулярити<br />резюме</span>
         </button>
         {account ? (
           <>
-            <nav className="ds-product-nav" aria-label={`Навигация · ${account.role}`} data-contrast={contrast || undefined}>
+            <button ref={burger} type="button" className="ds-nav-burger" aria-controls={navId}
+              aria-expanded={expanded} aria-label={expanded ? 'Закрыть навигацию' : 'Открыть навигацию'}
+              onClick={() => setExpanded(!expanded)}><span /><span /><span /></button>
+            <nav id={navId} data-open={expanded || undefined} className="ds-product-nav" aria-label={`Навигация · ${account.role}`} data-contrast={contrast || undefined}>
               {account.pages.map(item => (
-                <button key={item} type="button" aria-current={page === item ? 'page' : undefined} onClick={() => setPage(item)}>{item}</button>
+                <button key={item} type="button" aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); closeNavigation(); }}>{item}</button>
               ))}
             </nav>
             <div className="ds-product-tools">
