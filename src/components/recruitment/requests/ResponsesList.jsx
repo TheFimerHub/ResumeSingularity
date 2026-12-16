@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button, Status } from '../../../../design-system/components.jsx';
+import { Icon } from '../../../../design-system/icons/index.jsx';
 import {
     formatResponseDate,
     parseDate,
@@ -48,7 +49,7 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision }) {
             </td>
 
             <td role="cell" className="requestsList__responseStatus">
-                <Status tone={status.tone} variant="plain">{status.label}</Status>
+                <Status tone={status.tone}>{status.label}</Status>
             </td>
 
             <td role="cell" className="requestsList__responseDate">
@@ -64,13 +65,16 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision }) {
                     ) : <span className="requestsList__muted">Резюме недоступно</span>}
                     {canDecide && (
                         <div className="requestsList__decision">
-                            <Button variant="outline" busy={busy} disabled={decisionPending || !hasPlaces}
-                                title={!hasPlaces ? 'Все места заняты' : undefined}
+                            <Button variant="secondary" className="requestsList__decisionButton"
+                                aria-label="Принять" title={hasPlaces ? 'Принять' : 'Все места заняты'}
+                                busy={busy} disabled={decisionPending || !hasPlaces}
                                 onClick={() => onDecision(response, true)}>
-                                Принять
+                                {!busy && <Icon name="check" />}
                             </Button>
-                            <Button variant="ghost" disabled={decisionPending} onClick={() => onDecision(response, false)}>
-                                Отклонить
+                            <Button variant="ghost" className="requestsList__decisionButton"
+                                aria-label="Отклонить" title="Отклонить" disabled={decisionPending}
+                                onClick={() => onDecision(response, false)}>
+                                <Icon name="close" />
                             </Button>
                         </div>
                     )}
