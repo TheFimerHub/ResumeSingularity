@@ -102,6 +102,7 @@ const FloatingButton = () => {
         || location.pathname === '/profile'
         || location.pathname === '/plug'
         || location.pathname === '/resume/create'
+        || location.pathname.startsWith('/recruitment-requests')
     ) {
         return null;
     }

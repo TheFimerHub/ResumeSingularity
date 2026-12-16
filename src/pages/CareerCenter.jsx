@@ -1,12 +1,80 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import convertImg from '../assets/other/convert.jpg';
 import resumatorImg from '../assets/other/resumator.jpg';
+import { API_BASE_URL } from '../config/api.js';
+import { getStoredRole } from '../services/authApi.js';
 import './careerCenter.css';
 
+const careerVideoUrl = `${API_BASE_URL}student/career-video`;
+
 /**
- * Новая заглушка «Центр карьеры».
- * Старый лендинг — pages/Home.jsx (не удалять; используется для /#projects).
+ * Ролик один на всех студентов. 404 — файла нет, блок не показываем.
+ * Плеер сам шлёт Range и cookie на тот же адрес.
+ */
+const CareerVideo = () => {
+    const [state, setState] = useState('loading');
+
+    useEffect(() => {
+        if (getStoredRole() !== 'STUDENT') {
+            setState('missing');
+            return undefined;
+        }
+        const controller = new AbortController();
+        let cancelled = false;
+        fetch(careerVideoUrl, {
+            method: 'GET',
+            credentials: 'include',
+            headers: { Range: 'bytes=0-0' },
+            signal: controller.signal,
+        })
+            .then((response) => {
+                response.body?.cancel?.().catch(() => {});
+                if (cancelled) return;
+                if (response.status === 404) {
+                    setState('missing');
+                    return;
+                }
+                if (response.ok || response.status === 206) {
+                    setState('ready');
+                    return;
+                }
+                setState('error');
+            })
+            .catch((err) => {
+                if (cancelled || err?.name === 'AbortError') return;
+                setState('error');
+            });
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, []);
+
+    if (state === 'loading' || state === 'missing') return null;
+
+    return (
+        <section className="careerCenter__video" aria-label="Ролик центра карьеры">
+            <h2 className="careerCenter__letterTitle">Ролик</h2>
+            {state === 'error' ? (
+                <p className="careerCenter__videoNote" role="alert">Не удалось загрузить ролик.</p>
+            ) : (
+                <video
+                    className="careerCenter__player"
+                    controls
+                    playsInline
+                    preload="metadata"
+                    src={careerVideoUrl}
+                />
+            )}
+        </section>
+    );
+};
+
+/**
+ * «Центр карьеры» для авторизованного студента.
+ * Гостевой лендинг и лендинг работодателя — pages/EmbeddedLanding.jsx.
  */
 const CareerCenter = () => {
     const navigate = useNavigate();
@@ -15,6 +83,7 @@ const CareerCenter = () => {
         <div className="careerCenter">
             <Header />
             <main className="careerCenter__main">
+                <CareerVideo />
                 <div className="careerCenter__stage">
                     <div className="careerCenter__letter">
                         <h2 className="careerCenter__letterTitle">Моё резюме</h2>
@@ -51,12 +120,7 @@ const CareerCenter = () => {
 
                         <div className="careerCenter__messagesCard">
                             <div className="careerCenter__messagesBadge">+1 новых</div>
-
-                            <button
-                                type="button"
-                                className="careerCenter__messageItem"
-                                onClick={() => navigate('/chats')}
-                            >
+                            <button type="button" className="careerCenter__messageItem">
                                 <div className="careerCenter__messageAvatar" aria-hidden="true">
                                     <img
                                         src={resumatorImg}
@@ -77,16 +141,10 @@ const CareerCenter = () => {
                                     <span className="careerCenter__messageCount">1</span>
                                 </div>
                             </button>
-
                             <div className="careerCenter__messagesEmpty">
                                 Больше нет новых сообщений
                             </div>
-
-                            <button
-                                type="button"
-                                className="careerCenter__messagesOpen"
-                                onClick={() => navigate('/chats')}
-                            >
+                            <button type="button" className="careerCenter__messagesOpen">
                                 Открыть
                             </button>
                         </div>

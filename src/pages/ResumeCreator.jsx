@@ -15,6 +15,7 @@ import {
     ExperienceForm,
     ExperienceAside,
     EducationForm,
+    EducationAside,
     PortfolioLinksForm,
     PortfolioLinksAside,
 } from '../components/resumeCreator/index.js';
@@ -24,6 +25,7 @@ import correctPhoto2 from '../assets/photoExamples/CorrectPhoto2.png';
 import wrongPhoto from '../assets/photoExamples/wrongPhoto.png';
 import { getImageUrl } from '../config/api.js';
 import { isAllowedProfileCity } from '../constants/campusCities.js';
+import { filterCityNames } from '../services/getApi.js';
 import { getStudentMe } from '../services/getApi.js';
 import {
     completeStudentRegistration,
@@ -48,12 +50,14 @@ import {
     updateExperience,
     deleteExperience,
     createInstitution,
+    updateInstitution,
+    deleteInstitution,
     createPortfolio,
     updatePortfolio,
     deletePortfolio,
     getAllCompanies,
     getExperienceDetailsByStudentId,
-    getInstitutionsByStudentId,
+    getEducationDetailsByStudentId,
     getPortfolioByStudentId,
     resolveCompanyId,
     resolveEducationId,
@@ -69,10 +73,13 @@ import { buildPortfolioPayload, normalizePortfolioItem } from '../utils/portfoli
 import { crumbleSkillChip, flySkillChip } from '../utils/skillChipAnimations.js';
 import {
     clearExperienceDraft,
+    clearProfileDraft,
     clearResumeCreatorStep,
     loadExperienceDraft,
+    loadProfileDraft,
     loadResumeCreatorStep,
     saveExperienceDraft,
+    saveProfileDraft,
     saveResumeCreatorStep,
 } from './resumeCreatorStepStorage.js';
 
@@ -114,6 +121,49 @@ const isPersistedExperienceId = (id) => {
     const num = Number(id);
     if (Number.isFinite(num)) return num > 0;
     return !String(id).startsWith('exp-');
+};
+
+/** id записи /institution (не путать с educationId из справочника /education). */
+const pickInstitutionId = (payload) => {
+    if (payload == null || typeof payload !== 'object') return null;
+    const candidates = [
+        payload.institution?.id,
+        payload.id,
+        payload.institutionId,
+        payload.data?.id,
+        payload.data?.institution?.id,
+    ];
+    for (const raw of candidates) {
+        if (raw == null || raw === '') continue;
+        const num = Number(raw);
+        if (Number.isFinite(num) && num > 0) return num;
+    }
+    return null;
+};
+
+const isPersistedInstitutionId = (id) => {
+    if (id == null || id === '') return false;
+    const num = Number(id);
+    return Number.isFinite(num) && num > 0;
+};
+
+/** InstitutionDTO из getEducationDetailsByStudentId → черновик EducationForm. */
+const educationEntryFromDetails = (item) => {
+    const isCourse = String(item?.educationType || '').toUpperCase() === 'COURSE';
+    const startYear = item?.startYear ?? '';
+    const endYear = item?.endYear ?? '';
+    return {
+        id: pickInstitutionId(item),
+        educationId: item?.educationId != null ? item.educationId : '',
+        institutionName: item?.institution || '',
+        direction: item?.direction || '',
+        educationLevel: item?.educationLevel || '',
+        startYear: startYear === null ? '' : String(startYear),
+        endYear: endYear === null ? '' : String(endYear),
+        educationKind: isCourse ? 'course' : 'gov',
+        educationType: isCourse ? 'COURSE' : 'STATE',
+        webUrl: item?.webUrl || '',
+    };
 };
 
 const PHOTO_EXAMPLES = [
@@ -255,14 +305,26 @@ const ResumeCreator = () => {
     const toastTimerRef = useRef(null);
     /** Нужен POST complete-registration (письмо), если basics ещё не были на карточке. */
     const needsCompleteRegistrationRef = useRef(false);
+    const autosaveTimerRef = useRef(null);
+    const autosaveInFlightRef = useRef(false);
+    const autosaveReadyRef = useRef(false);
+    const pendingDraftAutosaveRef = useRef(false);
+    const lastPersistedSnapshotRef = useRef('');
+    const profileAutosaveRef = useRef({});
+    const flushProfileAutosaveRef = useRef(async () => false);
 
     const [step, setStep] = useState(1);
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [step]);
+
     /** Дальше этого шага по клику на прогресс нельзя — пока не пройдены обязательные шаги. */
     const [maxReachedStep, setMaxReachedStep] = useState(1);
     const [resumeComplete, setResumeComplete] = useState(false);
     const [studentId, setStudentId] = useState(null);
     /** Город с сервера при boot — старые профили вне кампусного списка не блокируем. */
     const [legacyCity, setLegacyCity] = useState('');
+    const [cityNames, setCityNames] = useState(null);
     const [specialties, setSpecialties] = useState([]);
     const [skillsCatalog, setSkillsCatalog] = useState([]);
     const [educationsCatalog, setEducationsCatalog] = useState([]);
@@ -283,8 +345,8 @@ const ResumeCreator = () => {
     const [educationDraft, setEducationDraft] = useState({});
     const [experiences, setExperiences] = useState([]);
     const [editingExperienceId, setEditingExperienceId] = useState(null);
-    const [educationsAdded, setEducationsAdded] = useState([]);
-    const [savedInstitutionCount, setSavedInstitutionCount] = useState(0);
+    const [educations, setEducations] = useState([]);
+    const [editingEducationId, setEditingEducationId] = useState(null);
 
     const [profile, setProfile] = useState({
         firstName: '',
@@ -309,13 +371,13 @@ const ResumeCreator = () => {
             hhLink,
             selectedSkills,
             photoPreview,
-            educationsAdded,
-            savedInstitutionCount,
+            educationsAdded: educations,
             legacyCity,
+            cityNames,
         }),
         [
             profile, bio, hhLink,
-            selectedSkills, photoPreview, educationsAdded, savedInstitutionCount, legacyCity,
+            selectedSkills, photoPreview, educations, legacyCity, cityNames,
         ],
     );
 
@@ -338,7 +400,15 @@ const ResumeCreator = () => {
     }, [maxReachedStep, step, validationCtx]);
 
     const updateProfile = (field, value) => {
-        setProfile((prev) => ({ ...prev, [field]: value }));
+        setProfile((prev) => {
+            const next = { ...prev, [field]: value };
+            // Сразу в ref — иначе flush до re-render уйдёт со старым городом.
+            profileAutosaveRef.current = {
+                ...profileAutosaveRef.current,
+                profile: next,
+            };
+            return next;
+        });
     };
 
     const showToast = (text, { error = false } = {}) => {
@@ -378,11 +448,11 @@ const ResumeCreator = () => {
                 }
 
                 const me = await getStudentMe();
-                const [specs, skillsPage, edus, institutions, experienceDetails, companies, portfolio] = await Promise.all([
+                const [specs, skillsPage, edus, educationDetails, experienceDetails, companies, portfolio] = await Promise.all([
                     getAllSpecialities(),
                     filterSkills({}, { page: 0, size: 500 }),
                     getAllEducation(),
-                    getInstitutionsByStudentId(me.id),
+                    getEducationDetailsByStudentId(me.id),
                     getExperienceDetailsByStudentId(me.id),
                     getAllCompanies(),
                     getPortfolioByStudentId(me.id),
@@ -395,7 +465,6 @@ const ResumeCreator = () => {
                         .map(normalizePortfolioItem)
                         .filter((item) => item.name || item.link || item.description),
                 );
-                setHhLink(me.hhLink || '');
                 setSpecialties(Array.isArray(specs) ? specs : []);
                 setCompaniesCatalog(Array.isArray(companies) ? companies : []);
                 const apiSkills = Array.isArray(skillsPage?.data)
@@ -411,7 +480,13 @@ const ResumeCreator = () => {
                 setSkillsCatalog([...catalogById.values()]);
                 setEducationsCatalog(Array.isArray(edus) ? edus : []);
 
-                setSavedInstitutionCount(Array.isArray(institutions) ? institutions.length : 0);
+                setEducations(
+                    Array.isArray(educationDetails)
+                        ? educationDetails
+                            .map(educationEntryFromDetails)
+                            .filter((item) => isPersistedInstitutionId(item.id))
+                        : [],
+                );
                 setExperiences(
                     Array.isArray(experienceDetails)
                         ? experienceDetails
@@ -446,7 +521,7 @@ const ResumeCreator = () => {
                     ?? me.speciality?.id
                     ?? null;
                 setLegacyCity((me.city || '').trim());
-                setProfile({
+                const fromServerProfile = {
                     firstName: me.firstName || '',
                     lastName: me.lastName || '',
                     city: me.city || '',
@@ -455,10 +530,32 @@ const ResumeCreator = () => {
                     gender: me.gender || '',
                     specialityId: resolvedSpecialityId,
                     busyness: me.busyness || 'FREE',
-                });
-                setBio(me.bio || '');
+                };
+                const fromServerSkills = meSkills
+                    .map((item) => skillEntityId(item))
+                    .filter((id) => id != null);
+                const profileDraft = loadProfileDraft(me.id);
+                const draftProfile = profileDraft?.profile && typeof profileDraft.profile === 'object'
+                    ? profileDraft.profile
+                    : null;
+                if (profileDraft) {
+                    pendingDraftAutosaveRef.current = true;
+                }
+                setProfile(draftProfile ? { ...fromServerProfile, ...draftProfile } : fromServerProfile);
+                setBio(
+                    profileDraft && typeof profileDraft.bio === 'string'
+                        ? profileDraft.bio
+                        : (me.bio || ''),
+                );
+                setHhLink(
+                    profileDraft && typeof profileDraft.hhLink === 'string'
+                        ? profileDraft.hhLink
+                        : (me.hhLink || ''),
+                );
                 setSelectedSkills(
-                    meSkills.map((item) => skillEntityId(item)).filter((id) => id != null),
+                    Array.isArray(profileDraft?.selectedSkills) && profileDraft.selectedSkills.length > 0
+                        ? profileDraft.selectedSkills
+                        : fromServerSkills,
                 );
                 if (me.imagePath) {
                     setPhotoPreview(getImageUrl(me.imagePath));
@@ -467,7 +564,6 @@ const ResumeCreator = () => {
 
                 const savedStep = loadResumeCreatorStep(me.id);
                 if (savedStep) {
-                    setStep(savedStep);
                     setMaxReachedStep(savedStep);
                 }
             } catch (err) {
@@ -489,22 +585,39 @@ const ResumeCreator = () => {
         };
     }, []);
 
-    const buildPatchBody = () => {
+    useEffect(() => {
+        let cancelled = false;
+        filterCityNames()
+            .then((names) => {
+                if (!cancelled) setCityNames(names);
+            })
+            .catch(() => {
+                if (!cancelled) setCityNames([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const buildPatchBody = (source) => {
+        const p = source?.profile || profile;
+        const bioValue = source?.bio ?? bio;
+        const cityLegacy = source?.legacyCity ?? legacyCity;
+        const catalog = source?.cityNames ?? cityNames;
         const body = {};
-        if (profile.firstName?.trim()) body.firstName = profile.firstName.trim();
-        if (profile.lastName?.trim()) body.lastName = profile.lastName.trim();
-        if (isAllowedProfileCity(profile.city, legacyCity)) {
-            body.city = profile.city.trim();
+        if (p.firstName?.trim()) body.firstName = p.firstName.trim();
+        if (p.lastName?.trim()) body.lastName = p.lastName.trim();
+        if (isAllowedProfileCity(p.city, cityLegacy, catalog)) {
+            body.city = p.city.trim();
         }
-        if (profile.birthDate) body.birthDate = profile.birthDate;
-        if (profile.course) body.course = toApiCourse(profile.course);
-        if (profile.gender) body.gender = profile.gender;
-        body.busyness = profile.busyness || 'FREE';
-        if (profile.specialityId != null && profile.specialityId !== '') {
-            body.specialityId = Number(profile.specialityId);
+        if (p.birthDate) body.birthDate = p.birthDate;
+        if (p.course) body.course = toApiCourse(p.course);
+        if (p.gender) body.gender = p.gender;
+        body.busyness = p.busyness || 'FREE';
+        if (p.specialityId != null && p.specialityId !== '') {
+            body.specialityId = Number(p.specialityId);
         }
-        if (bio?.trim()) body.bio = bio.trim();
-        if (hhLink?.trim()) body.hhLink = hhLink.trim();
+        if (bioValue?.trim()) body.bio = bioValue.trim();
         return body;
     };
 
@@ -545,17 +658,20 @@ const ResumeCreator = () => {
         }
     };
 
-    const persistProfile = async ({ syncSkills = false } = {}) => {
-        const body = buildPatchBody();
+    const persistProfile = async ({ syncSkills = false, applyResponse = true } = {}) => {
+        // Всегда актуальные поля из ref (важно для автосейва города до re-render).
+        const ctx = profileAutosaveRef.current;
+        const body = buildPatchBody(ctx);
         const sentCity = body.city;
-        const sentSkillIds = toPersistableSkillIds(selectedSkills);
+        const skillsNow = ctx.selectedSkills || selectedSkills;
+        const sentSkillIds = toPersistableSkillIds(skillsNow);
         // На шаге навыков всегда шлём ids (в т.ч. пустой). На других — только если есть что сохранить.
         if (syncSkills || sentSkillIds.length > 0) {
             body.skillsIds = sentSkillIds;
             // совместимость с DTO, где поле называется skillIds
             body.skillIds = sentSkillIds;
         }
-        if (syncSkills && selectedSkills.length > 0 && sentSkillIds.length === 0) {
+        if (syncSkills && skillsNow.length > 0 && sentSkillIds.length === 0) {
             throw new Error('Выбранные навыки нельзя сохранить — обновите страницу и выберите навыки из каталога');
         }
         await patchStudentMe(body);
@@ -566,13 +682,215 @@ const ResumeCreator = () => {
         const skillsMismatch = Boolean(body.skillsIds)
             && sentSkillIds.length > 0
             && !sentSkillIds.every((id) => serverSkillIds.includes(id));
-        applyMeToProfile(me, { keepLocalSkills: skillsMismatch });
+        // Автосейв не должен затирать поля, которые пользователь успел изменить во время PATCH.
+        if (applyResponse) {
+            applyMeToProfile(me, { keepLocalSkills: skillsMismatch });
+        } else if (me.city?.trim()) {
+            setLegacyCity(me.city.trim());
+        }
         return {
             cityMismatch: Boolean(sentCity && me.city !== sentCity),
             actualCity: me.city,
             skillsMismatch,
+            sentCity: sentCity || null,
         };
     };
+
+    const buildProfileAutosaveSnapshot = (data = profileAutosaveRef.current) => JSON.stringify({
+        profile: data.profile || {},
+        bio: data.bio ?? '',
+        hhLink: data.hhLink ?? '',
+        selectedSkills: data.selectedSkills || [],
+    });
+
+    const scheduleProfileAutosave = (delayMs = 400) => {
+        if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = window.setTimeout(() => {
+            flushProfileAutosaveRef.current?.();
+        }, delayMs);
+    };
+
+    const flushProfileAutosave = async ({ forceSkills = false } = {}) => {
+        const ctx = profileAutosaveRef.current;
+        const {
+            studentId: sid,
+            bootLoading: booting,
+            saving: isSaving,
+            step: currentStep,
+            profile: currentProfile,
+            bio: currentBio,
+            hhLink: currentHh,
+            selectedSkills: currentSkills,
+            legacyCity: currentLegacyCity,
+            cityNames: currentCityNames,
+            persistProfile: persistFn,
+        } = ctx;
+
+        if (!sid || booting || typeof persistFn !== 'function') {
+            return false;
+        }
+
+        // Пока идёт ручной Save/Next или другой autosave — не теряем изменения, дожимаем следом.
+        if (isSaving || autosaveInFlightRef.current) {
+            scheduleProfileAutosave(500);
+            return false;
+        }
+
+        const check = validatePartialSave({
+            profile: currentProfile,
+            bio: currentBio,
+            legacyCity: currentLegacyCity,
+            cityNames: currentCityNames,
+        });
+        if (!check.valid) return false;
+
+        const snapshot = buildProfileAutosaveSnapshot({
+            profile: currentProfile,
+            bio: currentBio,
+            hhLink: currentHh,
+            selectedSkills: currentSkills,
+        });
+        if (snapshot === lastPersistedSnapshotRef.current) return false;
+
+        // Черновик всегда до PATCH — даже если запрос оборвётся.
+        saveProfileDraft(sid, {
+            profile: currentProfile,
+            bio: currentBio,
+            hhLink: currentHh,
+            selectedSkills: currentSkills,
+        });
+
+        autosaveInFlightRef.current = true;
+        try {
+            const wantedCity = currentProfile?.city?.trim() || '';
+            if (wantedCity && !Array.isArray(currentCityNames)) {
+                scheduleProfileAutosave(400);
+                return false;
+            }
+            const result = await persistFn({
+                syncSkills: forceSkills || currentStep === 5,
+                applyResponse: false,
+            });
+            if (result?.cityMismatch || result?.skillsMismatch) {
+                scheduleProfileAutosave(800);
+                return false;
+            }
+            // Город выбран, но в PATCH не ушёл — не помечаем как сохранённый.
+            if (wantedCity && isAllowedProfileCity(wantedCity, currentLegacyCity, currentCityNames) && !result?.sentCity) {
+                scheduleProfileAutosave(800);
+                return false;
+            }
+            lastPersistedSnapshotRef.current = snapshot;
+            const latest = buildProfileAutosaveSnapshot(profileAutosaveRef.current);
+            if (latest === snapshot) {
+                clearProfileDraft(sid);
+            } else {
+                // Пользователь успел изменить поля во время PATCH — дожать ещё раз.
+                scheduleProfileAutosave(300);
+            }
+            saveResumeCreatorStep(sid, currentStep);
+            return true;
+        } catch (err) {
+            console.warn('[ResumeCreator] autosave failed', err?.message || err);
+            scheduleProfileAutosave(1200);
+            return false;
+        } finally {
+            autosaveInFlightRef.current = false;
+        }
+    };
+
+    profileAutosaveRef.current = {
+        studentId,
+        bootLoading,
+        saving,
+        step,
+        profile,
+        bio,
+        hhLink,
+        selectedSkills,
+        legacyCity,
+        cityNames,
+        persistProfile,
+    };
+    flushProfileAutosaveRef.current = flushProfileAutosave;
+
+    const markProfilePersisted = () => {
+        lastPersistedSnapshotRef.current = buildProfileAutosaveSnapshot({
+            profile,
+            bio,
+            hhLink,
+            selectedSkills,
+        });
+        clearProfileDraft(studentId);
+    };
+
+    useEffect(() => {
+        if (bootLoading || !studentId) return undefined;
+
+        // Держим ref в синхроне с state (bio/skills тоже).
+        profileAutosaveRef.current = {
+            ...profileAutosaveRef.current,
+            studentId,
+            bootLoading,
+            saving,
+            step,
+            profile,
+            bio,
+            hhLink,
+            selectedSkills,
+            legacyCity,
+            cityNames,
+        };
+
+        const snapshot = buildProfileAutosaveSnapshot({
+            profile,
+            bio,
+            hhLink,
+            selectedSkills,
+        });
+
+        if (!autosaveReadyRef.current) {
+            autosaveReadyRef.current = true;
+            if (pendingDraftAutosaveRef.current) {
+                pendingDraftAutosaveRef.current = false;
+                // Черновик уже в state — не считаем его «сохранённым на сервере».
+                lastPersistedSnapshotRef.current = '';
+                saveProfileDraft(studentId, { profile, bio, hhLink, selectedSkills });
+                scheduleProfileAutosave(0);
+            } else {
+                lastPersistedSnapshotRef.current = snapshot;
+            }
+            return undefined;
+        }
+
+        if (snapshot === lastPersistedSnapshotRef.current) {
+            clearProfileDraft(studentId);
+            return undefined;
+        }
+
+        saveProfileDraft(studentId, { profile, bio, hhLink, selectedSkills });
+        scheduleProfileAutosave(400);
+
+        return () => {
+            if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
+        };
+    }, [bootLoading, studentId, profile, bio, hhLink, selectedSkills, step, legacyCity, cityNames, saving]);
+
+    useEffect(() => {
+        const flush = () => {
+            flushProfileAutosaveRef.current?.();
+        };
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') flush();
+        };
+        window.addEventListener('pagehide', flush);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            flush();
+            window.removeEventListener('pagehide', flush);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, []);
 
     const refreshPortfolios = async () => {
         if (!studentId) return [];
@@ -711,6 +1029,10 @@ const ResumeCreator = () => {
             showToast(check.message, { error: true });
             return;
         }
+        if (autosaveTimerRef.current) {
+            window.clearTimeout(autosaveTimerRef.current);
+            autosaveTimerRef.current = null;
+        }
         setSaving(true);
         try {
             const result = await persistProfile({ syncSkills: step === 5 });
@@ -725,6 +1047,7 @@ const ResumeCreator = () => {
                 showToast('Навыки не сохранились на сервере. Попробуйте ещё раз.', { error: true });
                 return;
             }
+            markProfilePersisted();
             await flushExperienceDraftIfReady();
             saveResumeCreatorStep(studentId, step);
             showToast('Прогресс успешно сохранён');
@@ -743,6 +1066,10 @@ const ResumeCreator = () => {
             return;
         }
 
+        if (autosaveTimerRef.current) {
+            window.clearTimeout(autosaveTimerRef.current);
+            autosaveTimerRef.current = null;
+        }
         setSaving(true);
         try {
             if (step === 1 || step === 2 || step === 4 || step === 5) {
@@ -758,12 +1085,13 @@ const ResumeCreator = () => {
                     showToast('Навыки не сохранились на сервере. Попробуйте ещё раз.', { error: true });
                     return;
                 }
+                markProfilePersisted();
                 if (
                     step === 1
                     && needsCompleteRegistrationRef.current
                     && profile.birthDate
                     && profile.course
-                    && isAllowedProfileCity(profile.city, legacyCity)
+                    && isAllowedProfileCity(profile.city, legacyCity, cityNames)
                 ) {
                     try {
                         await completeStudentRegistration({
@@ -796,6 +1124,7 @@ const ResumeCreator = () => {
                     );
                     return;
                 }
+                markProfilePersisted();
 
                 let authMe = null;
                 try {
@@ -803,9 +1132,12 @@ const ResumeCreator = () => {
                 } catch {
                     authMe = null;
                 }
-                const pending = String(authMe?.accountStatus || '').toUpperCase() === 'PENDING_APPROVAL';
+                const accountStatus = String(authMe?.accountStatus || '').toUpperCase();
+                const canSubmit = accountStatus === 'PENDING_APPROVAL'
+                    || accountStatus === 'REGISTRATION'
+                    || accountStatus === 'IN_REVISION';
 
-                if (pending) {
+                if (canSubmit) {
                     // communication-readiness временно не блокируем — сразу submit-for-review
                     let submitted = false;
                     try {
@@ -833,6 +1165,7 @@ const ResumeCreator = () => {
                     markStudentProfileSubmitted(authMe?.id);
                     clearResumeCreatorStep(studentId);
                     clearExperienceDraft(studentId);
+                    clearProfileDraft(studentId);
                     setResumeComplete(true);
                     if (submitted) {
                         showToast('Анкета отправлена на проверку');
@@ -843,6 +1176,7 @@ const ResumeCreator = () => {
 
                 clearResumeCreatorStep(studentId);
                 clearExperienceDraft(studentId);
+                clearProfileDraft(studentId);
                 setResumeComplete(true);
                 showToast('Резюме сохранено');
                 navigate('/profile', { replace: true });
@@ -859,7 +1193,12 @@ const ResumeCreator = () => {
         }
     };
 
-    const handleBack = () => {
+    const handleBack = async () => {
+        if (autosaveTimerRef.current) {
+            window.clearTimeout(autosaveTimerRef.current);
+            autosaveTimerRef.current = null;
+        }
+        await flushProfileAutosaveRef.current?.();
         if (step <= 1) {
             navigate('/');
             return;
@@ -869,7 +1208,7 @@ const ResumeCreator = () => {
         setStep(prevStep);
     };
 
-    const handleStepSelect = (targetStep) => {
+    const handleStepSelect = async (targetStep) => {
         if (saving) return;
         if (targetStep < 1 || targetStep > TOTAL_STEPS) return;
         if (targetStep > maxReachableStep) {
@@ -877,6 +1216,11 @@ const ResumeCreator = () => {
             return;
         }
         if (targetStep === step) return;
+        if (autosaveTimerRef.current) {
+            window.clearTimeout(autosaveTimerRef.current);
+            autosaveTimerRef.current = null;
+        }
+        await flushProfileAutosaveRef.current?.();
         saveResumeCreatorStep(studentId, targetStep);
         setMaxReachedStep((prev) => Math.max(prev, targetStep));
         setStep(targetStep);
@@ -1172,70 +1516,79 @@ const ResumeCreator = () => {
         }
     };
 
-    const handleAddEducation = async (entry) => {
+    const clearEducationEditor = () => {
+        setEditingEducationId(null);
+        setEducationDraft({});
+    };
+
+    const validateEducationEntry = (entry) => {
         const kind = entry?.educationKind === 'course' ? 'course' : 'gov';
         const institutionName = entry?.institutionName?.trim() || '';
         if (kind === 'course') {
             if (!entry?.courseName?.trim() && !entry?.platform?.trim()) {
-                showToast('Укажите название курса или платформу', { error: true });
-                return;
+                return 'Укажите название курса или платформу';
             }
         } else if (!(Number(entry?.educationId) > 0) && !institutionName) {
-            showToast('Укажите образовательную организацию', { error: true });
-            return;
+            return 'Укажите образовательную организацию';
         }
-        if (entry.startYear == null || entry.endYear == null) {
-            showToast('Укажите год начала и год окончания обучения', { error: true });
-            return;
+        const hasStart = entry?.startYear != null && entry.startYear !== '';
+        const hasEnd = entry?.endYear != null && entry.endYear !== '';
+        if (!hasStart || !hasEnd) {
+            return 'Укажите год начала и год окончания обучения';
         }
-        setSaving(true);
-        try {
-            // Бэкенд требует educationId > 0; без id ищет «education with id0»
-            const educationId = await resolveEducationId(
-                institutionName,
-                entry.educationId,
-                educationsCatalog,
-                {
-                    webUrl: entry.webUrl || entry.courseLink || '',
-                    additionalInfo: entry.educationLevel
-                        || entry.direction
-                        || entry.courseName
-                        || institutionName,
-                },
-            );
-            const educationType = kind === 'course' ? 'COURSE' : 'STATE';
-            const direction = (entry.direction || entry.courseName || '').trim();
-            const educationLevel = (entry.educationLevel || '').trim();
-            // POST /institution — запись обучения на карточке студента
-            const created = await createInstitution({
+        return '';
+    };
+
+    /** POST/PUT /institution: educationId > 0 обязателен, иначе бэкенд ищет «education with id0». */
+    const buildEducationBody = async (entry) => {
+        const kind = entry?.educationKind === 'course' ? 'course' : 'gov';
+        const institutionName = entry?.institutionName?.trim() || '';
+        const educationId = await resolveEducationId(
+            institutionName,
+            entry.educationId,
+            educationsCatalog,
+            {
+                webUrl: entry.webUrl || entry.courseLink || '',
+                additionalInfo: entry.educationLevel
+                    || entry.direction
+                    || entry.courseName
+                    || institutionName,
+            },
+        );
+        const educationType = kind === 'course' ? 'COURSE' : 'STATE';
+        const direction = (entry.direction || entry.courseName || '').trim();
+        const educationLevel = (entry.educationLevel || '').trim();
+        const resolvedName = educationsCatalog.find(
+            (item) => Number(item.id) === Number(educationId),
+        )?.institution || institutionName;
+
+        const rememberCatalogEntry = () => {
+            setEducationsCatalog((prev) => (
+                prev.some((item) => Number(item.id) === Number(educationId))
+                    ? prev
+                    : [
+                        ...prev,
+                        {
+                            id: educationId,
+                            institution: resolvedName,
+                            additionalInfo: educationLevel || resolvedName,
+                            webUrl: entry.webUrl || entry.courseLink || '',
+                        },
+                    ]
+            ));
+        };
+
+        return {
+            body: {
                 studentId,
                 educationId,
-                startYear: entry.startYear,
-                endYear: entry.endYear,
+                startYear: Number(entry.startYear),
+                endYear: Number(entry.endYear),
                 educationType,
                 ...(direction ? { direction } : {}),
                 ...(educationLevel ? { educationLevel } : {}),
-            });
-            const resolvedName = educationsCatalog.find(
-                (item) => Number(item.id) === Number(educationId),
-            )?.institution || institutionName;
-            const institutionRecordId = created?.institution?.id
-                ?? created?.id
-                ?? null;
-
-            if (!educationsCatalog.some((item) => Number(item.id) === Number(educationId))) {
-                setEducationsCatalog((prev) => [
-                    ...prev,
-                    {
-                        id: educationId,
-                        institution: resolvedName,
-                        additionalInfo: educationLevel || resolvedName,
-                        webUrl: entry.webUrl || entry.courseLink || '',
-                    },
-                ]);
-            }
-
-            setEducationsAdded((prev) => [...prev, {
+            },
+            saved: {
                 ...entry,
                 educationKind: kind,
                 educationType,
@@ -1243,12 +1596,118 @@ const ResumeCreator = () => {
                 educationLevel,
                 educationId,
                 institutionName: resolvedName,
-                id: institutionRecordId,
-            }]);
-            setEducationDraft({ educationKind: kind });
-            showToast(kind === 'course' ? 'Курс добавлен' : 'Образование добавлено');
+            },
+            rememberCatalogEntry,
+        };
+    };
+
+    const persistEducationEntry = async (entry) => {
+        const { body, saved, rememberCatalogEntry } = await buildEducationBody(entry);
+        const created = await createInstitution(body);
+        const id = pickInstitutionId(created);
+        if (!isPersistedInstitutionId(id)) {
+            throw new Error('Сервер не вернул id записи — обновите страницу');
+        }
+        rememberCatalogEntry();
+        const record = { ...saved, id };
+        setEducations((prev) => [...prev, record]);
+        clearEducationEditor();
+        return record;
+    };
+
+    const persistEducationUpdate = async (entry, id) => {
+        const { body, saved, rememberCatalogEntry } = await buildEducationBody(entry);
+        await updateInstitution(id, body);
+        rememberCatalogEntry();
+        const record = { ...saved, id };
+        setEducations((prev) => prev.map((item) => (
+            String(item.id) === String(id) ? { ...item, ...record } : item
+        )));
+        clearEducationEditor();
+        return record;
+    };
+
+    const handleSelectEducation = (item) => {
+        if (!item) return;
+        if (!isPersistedInstitutionId(item.id)) {
+            showToast('У этой записи нет id — обновите страницу', { error: true });
+            return;
+        }
+        const isCourse = item.educationType === 'COURSE' || item.educationKind === 'course';
+        const webUrl = item.webUrl || '';
+        setEditingEducationId(item.id);
+        setEducationDraft({
+            id: item.id,
+            educationId: item.educationId != null ? String(item.educationId) : '',
+            educationKind: isCourse ? 'course' : 'gov',
+            institutionName: item.institutionName || '',
+            courseName: isCourse ? (item.direction || '') : '',
+            platform: isCourse ? (item.institutionName || '') : '',
+            direction: item.direction || '',
+            educationLevel: item.educationLevel || '',
+            startYear: item.startYear ?? '',
+            endYear: item.endYear ?? '',
+            webUrl,
+            courseLink: isCourse ? webUrl : '',
+        });
+    };
+
+    const handleAddEducation = async (entry) => {
+        const error = validateEducationEntry(entry);
+        if (error) {
+            showToast(error, { error: true });
+            return;
+        }
+        setSaving(true);
+        try {
+            const saved = await persistEducationEntry(entry);
+            setEducationDraft({ educationKind: saved.educationKind });
+            showToast(saved.educationKind === 'course' ? 'Курс добавлен' : 'Образование добавлено');
         } catch (err) {
             showToast(err?.message || 'Не удалось добавить образование', { error: true });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleUpdateEducation = async (entry) => {
+        const id = entry?.id ?? editingEducationId;
+        if (!isPersistedInstitutionId(id)) {
+            showToast('Не удалось сохранить образование без id', { error: true });
+            return;
+        }
+        const error = validateEducationEntry(entry);
+        if (error) {
+            showToast(error, { error: true });
+            return;
+        }
+        setSaving(true);
+        try {
+            const saved = await persistEducationUpdate(entry, id);
+            setEducationDraft({ educationKind: saved.educationKind });
+            showToast('Образование обновлено');
+        } catch (err) {
+            showToast(err?.message || 'Не удалось обновить образование', { error: true });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDeleteEducation = async (item) => {
+        if (!isPersistedInstitutionId(item?.id)) {
+            showToast('Нельзя удалить образование без id', { error: true });
+            return;
+        }
+        setSaving(true);
+        try {
+            await deleteInstitution(item.id);
+            setEducations((prev) => prev.filter((row) => String(row.id) !== String(item.id)));
+            if (String(editingEducationId) === String(item.id)) {
+                clearEducationEditor();
+            }
+            showToast('Образование удалено');
+        } catch (err) {
+            showToast(err?.message || 'Не удалось удалить образование', { error: true });
         } finally {
             setSaving(false);
         }
@@ -1305,7 +1764,7 @@ const ResumeCreator = () => {
     if (bootLoading) {
         return (
             <Layout>
-                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/profile')} />
+                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/account')} />
                 <div className="studentCreatorLayout__content">
                     <p style={{ color: '#8e8e93' }}>Загружаем резюме…</p>
                 </div>
@@ -1316,7 +1775,7 @@ const ResumeCreator = () => {
     if (bootError) {
         return (
             <Layout>
-                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/profile')} />
+                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/account')} />
                 <div className="studentCreatorLayout__content">
                     <p style={{ color: '#e74c3c', maxWidth: 520, textAlign: 'center' }}>{bootError}</p>
                 </div>
@@ -1337,6 +1796,7 @@ const ResumeCreator = () => {
                         onCourseChange={(course) => updateProfile('course', course)}
                         onGenderChange={(gender) => updateProfile('gender', gender)}
                         onSpecialtyChange={(id) => updateProfile('specialityId', id)}
+                        cityOptions={Array.isArray(cityNames) ? cityNames : []}
                     />
                 );
             case 3:
@@ -1360,9 +1820,7 @@ const ResumeCreator = () => {
                 return (
                     <ResumeBioForm
                         value={bio}
-                        hhLink={hhLink}
                         onChange={setBio}
-                        onHhLinkChange={setHhLink}
                     />
                 );
             case 5:
@@ -1414,10 +1872,13 @@ const ResumeCreator = () => {
                     <EducationForm
                         values={educationDraft}
                         educations={educationsCatalog}
+                        editingId={editingEducationId}
                         onChange={(patch) => {
                             setEducationDraft((prev) => ({ ...prev, ...patch }));
                         }}
                         onAdd={handleAddEducation}
+                        onUpdate={handleUpdateEducation}
+                        onCancelEdit={clearEducationEditor}
                     />
                 );
             case 8:
@@ -1484,6 +1945,17 @@ const ResumeCreator = () => {
                 />
             );
         }
+        if (step === 7) {
+            return (
+                <EducationAside
+                    items={educations}
+                    editingId={editingEducationId}
+                    memoItems={MEMO_BY_STEP[7] || []}
+                    onEdit={handleSelectEducation}
+                    onDelete={handleDeleteEducation}
+                />
+            );
+        }
         if (step === 8) {
             return (
                 <PortfolioLinksAside
@@ -1507,7 +1979,7 @@ const ResumeCreator = () => {
                 resumeComplete={resumeComplete}
                 avatarSrc={photoPreview || undefined}
                 onMessagesClick={() => navigate('/chats')}
-                onAvatarClick={() => navigate('/profile')}
+                onAvatarClick={() => navigate('/account')}
             />
             <div className="studentCreatorLayout__content">
                 <div className="studentCreatorLayout__stage">

@@ -1,6 +1,29 @@
 import { API_BASE_URL } from '../config/api.js';
 import { clearLocalAuth, refreshSession } from '../services/authApi.js';
 import { appPath } from './appBase.js';
+import {
+    debug109Enabled,
+    debugElapsed,
+    debugStart,
+    errorTypeOf,
+    flagsOf,
+    idsOf,
+    logDebug109,
+    presenceOf,
+    shapeOf,
+} from './debug109.js';
+
+const DEBUG_ID_FIELDS = [
+    'id', 'userId', 'cardId', 'recruiterId', 'studentId', 'requestId', 'responseId',
+    'ownerId', 'createdById', 'employerId', 'companyId', 'specialityId', 'cityId',
+];
+const DEBUG_FLAG_FIELDS = [
+    'role', 'status', 'accountStatus', 'emailVerified', 'studentCount',
+    'totalElements', 'totalPages', 'page', 'size',
+];
+const DEBUG_PRESENT_FIELDS = [
+    'id', 'email', 'phoneNumber', 'emailVerified', 'role', 'roles', 'authorities', 'accountStatus',
+];
 
 let authRedirectInFlight = false;
 
@@ -18,7 +41,7 @@ const clearAuthAndRedirect = () => {
     }
 };
 
-export const apiClientJson = async (endpoint, options = {}) => {
+const apiClientJsonRequest = async (endpoint, options = {}, onStatus = null) => {
     const defaultHeaders = {
         'Content-Type': 'application/json',
     };
@@ -40,17 +63,20 @@ export const apiClientJson = async (endpoint, options = {}) => {
             signal: options.signal,
         });
 
+        if (typeof onStatus === 'function') onStatus(response.status);
+
         if (response.status === 401) {
             if (!options._retriedAfterRefresh && !endpoint.startsWith('auth/')) {
                 try {
                     await refreshSession();
-                    return apiClientJson(endpoint, { ...options, _retriedAfterRefresh: true });
+                    return apiClientJsonRequest(
+                        endpoint,
+                        { ...options, _retriedAfterRefresh: true },
+                        onStatus,
+                    );
                 } catch {
                     // Refresh не удался — сессия реально мертва
-                    if (!skipAuthRedirect) {
-                        console.log('[API] 401 + refresh failed - redirecting to login');
-                        clearAuthAndRedirect();
-                    }
+                    if (!skipAuthRedirect) clearAuthAndRedirect();
                     const unauthorized = new Error('HTTP error! status: 401 - Unauthorized');
                     unauthorized.status = 401;
                     unauthorized.requiresAuth = true;
@@ -63,12 +89,7 @@ export const apiClientJson = async (endpoint, options = {}) => {
             const unauthorized = new Error('HTTP error! status: 401 - Unauthorized');
             unauthorized.status = 401;
             unauthorized.requiresAuth = true;
-            if (!skipAuthRedirect && !options._retriedAfterRefresh) {
-                console.log('[API] 401 Unauthorized - redirecting to login');
-                clearAuthAndRedirect();
-            } else {
-                console.warn(`[API] 401 for ${endpoint} after refresh — session kept`);
-            }
+            if (!skipAuthRedirect && !options._retriedAfterRefresh) clearAuthAndRedirect();
             throw unauthorized;
         }
 
@@ -77,10 +98,10 @@ export const apiClientJson = async (endpoint, options = {}) => {
             let responseBody = null;
             try {
                 responseBody = errorText ? JSON.parse(errorText) : null;
-            } catch (_) {
+            } catch {
                 responseBody = { message: errorText };
             }
-            // 403 = доступ запрещён при живой сессии; сессию не сбрасываем
+            // 403 = доступ запрещён при живой сессии; сессию не сбрасываем.
             const error = new Error(responseBody?.message || 'HTTP error! status: 403 - Forbidden');
             error.status = 403;
             error.responseBody = responseBody;
@@ -90,11 +111,10 @@ export const apiClientJson = async (endpoint, options = {}) => {
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.error(`[API] HTTP error! status: ${response.status}, endpoint: ${endpoint}`, errorText);
             let responseBody = null;
             try {
                 responseBody = errorText ? JSON.parse(errorText) : null;
-            } catch (_) {
+            } catch {
                 responseBody = { message: errorText };
             }
             const err = new Error(responseBody?.message || `Ошибка ${response.status}`);
@@ -111,20 +131,13 @@ export const apiClientJson = async (endpoint, options = {}) => {
         if (text) {
             try {
                 return JSON.parse(text);
-            } catch (e) {
+            } catch {
                 return { message: text };
             }
         }
         return {};
     } catch (error) {
-        if (error?.status) {
-            if (!error.softForbidden) {
-                console.warn(`[API] ${error.status} for ${endpoint}:`, error.message);
-            }
-            throw error;
-        }
-
-        console.error(`[API] Error for endpoint ${endpoint}:`, error);
+        if (error?.status) throw error;
 
         if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
             throw new Error(`Не удалось подключиться к серверу API. Проверьте, запущен ли сервер по адресу: ${API_BASE_URL}`);
@@ -135,5 +148,46 @@ export const apiClientJson = async (endpoint, options = {}) => {
         }
 
         throw error;
+    }
+};
+
+/**
+ * Обёртка с диагностикой 1.0.9. При выключенном флаге не делает ничего:
+ * таймер, вычисление структуры DTO и console.log не выполняются.
+ */
+export const apiClientJson = async (endpoint, options = {}) => {
+    const startedAt = debug109Enabled() ? debugStart() : null;
+    let httpStatus = null;
+    let ok = false;
+    let errorType = null;
+    let result;
+
+    try {
+        result = await apiClientJsonRequest(endpoint, options, (status) => {
+            httpStatus = status;
+        });
+        ok = true;
+        return result;
+    } catch (error) {
+        errorType = errorTypeOf(error);
+        if (error?.status != null) httpStatus = error.status;
+        throw error;
+    } finally {
+        if (startedAt != null) {
+            logDebug109(() => ({
+                scenario: options.debugScenario || 'apiClient',
+                stage: options.debugStage,
+                endpoint,
+                method: options.method || 'GET',
+                httpStatus,
+                ok,
+                errorType,
+                durationMs: debugElapsed(startedAt),
+                shape: shapeOf(result),
+                present: presenceOf(result, DEBUG_PRESENT_FIELDS),
+                ids: idsOf(result, DEBUG_ID_FIELDS),
+                flags: flagsOf(result, DEBUG_FLAG_FIELDS),
+            }));
+        }
     }
 };

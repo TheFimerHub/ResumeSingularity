@@ -1,14 +1,17 @@
-import React from "react";
-import Header from "../components/header/Header.jsx";
-import StudentsList from "../components/studentsList/StudentsList.jsx";
+import { useSearchParams } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import Header from '../components/header/Header.jsx';
+import StudentDirectory from '../components/studentDirectory/StudentDirectory.jsx';
 
-const Students = () => {
+const StudentsList = lazy(() => import('../components/studentsList/StudentsList.jsx'));
+
+export default function Students() {
+    const [params] = useSearchParams();
+    const legacy = params.get('view') === 'legacy';
     return (
-        <>
+        <div className={legacy ? undefined : 'studentsDirectoryPage'}>
             <Header />
-            <StudentsList />
-        </>
-    )
+            {legacy ? <Suspense fallback={<p role="status">Загрузка каталога…</p>}><StudentsList /></Suspense> : <StudentDirectory />}
+        </div>
+    );
 }
-
-export default Students;

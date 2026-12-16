@@ -1,0 +1,474 @@
+/* Форма заявки: две панели, поля и чипы как в макете создания заявки. */
+.requestForm {
+    --requestForm-bg: #131313;
+    --requestForm-panel-a: #202123;
+    --requestForm-panel-b: #252728;
+    --requestForm-stroke: #737d85;
+    --requestForm-muted: #b3b5b7;
+    --requestForm-field: #1e1d1d;
+    --requestForm-blue: #41464b;
+    --requestForm-accent: #b4f5eb;
+
+    color: #fff;
+    font-family: 'StratosSemiLight', 'Inter', Arial, sans-serif;
+}
+
+.requestForm *,
+.requestForm *::before,
+.requestForm *::after {
+    box-sizing: border-box;
+}
+
+.requestForm__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 805px) minmax(300px, 379px);
+    gap: 16px;
+    align-items: start;
+}
+
+.requestForm__panel {
+    min-width: 0;
+    border: 1px solid #2f2f2f;
+    border-radius: 32px;
+    background: linear-gradient(109deg, var(--requestForm-panel-a) 0.86%, var(--requestForm-panel-b) 97.5%);
+    padding: 42px 32px;
+}
+
+.requestForm__publication {
+    position: sticky;
+    top: 92px;
+    padding: 42px 24px 40px;
+}
+
+.requestForm__section + .requestForm__section {
+    margin-top: 32px;
+}
+
+.requestForm__sectionTitle,
+.requestForm__pubTitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 24px;
+    font-size: 16px;
+    line-height: 1.2;
+    font-weight: 400;
+    letter-spacing: 0.32px;
+}
+
+.requestForm__required {
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    letter-spacing: 0.24px;
+}
+
+.requestForm__fields {
+    display: grid;
+    gap: 16px;
+}
+
+.requestForm__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.requestForm__row--primary {
+    grid-template-columns: minmax(0, 1fr) 235px;
+}
+
+.requestForm__row--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.requestForm__field {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.requestForm__label {
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    line-height: 1.25;
+    letter-spacing: 0.24px;
+}
+
+.requestForm__optional {
+    opacity: 0.75;
+}
+
+.requestForm input,
+.requestForm textarea,
+.requestForm select {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--requestForm-stroke);
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    outline: none;
+    font: inherit;
+    font-size: 14px;
+    letter-spacing: 0.28px;
+    transition: border-color 0.16s, background 0.16s;
+}
+
+.requestForm input,
+.requestForm select {
+    height: 41px;
+    padding: 0 24px;
+}
+
+.requestForm textarea {
+    min-height: 77px;
+    padding: 12px 24px;
+    resize: vertical;
+    line-height: 1.35;
+}
+
+.requestForm input::placeholder,
+.requestForm textarea::placeholder {
+    color: var(--requestForm-muted);
+    opacity: 1;
+}
+
+.requestForm select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 45px;
+    color: #fff;
+    cursor: pointer;
+}
+
+.requestForm select:invalid,
+.requestForm select option[value=''] {
+    color: var(--requestForm-muted);
+}
+
+.requestForm select option {
+    background: #1e1d1d;
+    color: #fff;
+}
+
+.requestForm input:focus,
+.requestForm textarea:focus,
+.requestForm select:focus {
+    border-color: var(--requestForm-accent);
+}
+
+.requestForm input:disabled,
+.requestForm textarea:disabled,
+.requestForm select:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.requestForm__selectWrap {
+    position: relative;
+}
+
+.requestForm__selectWrap select {
+    width: 100%;
+}
+
+.requestForm__chevron {
+    position: absolute;
+    right: 24px;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    border-right: 1px solid #9aa2a8;
+    border-bottom: 1px solid #9aa2a8;
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+}
+
+.requestForm__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 5px;
+    max-height: 196px;
+    overflow-y: auto;
+    padding: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--requestForm-blue) transparent;
+}
+
+.requestForm__chip {
+    height: 32px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 34px;
+    background: var(--requestForm-bg);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    letter-spacing: 0.24px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.requestForm__chip:hover:not(:disabled) {
+    background: #262626;
+}
+
+.requestForm__chip[aria-pressed='true'] {
+    background: var(--requestForm-accent);
+    color: #172321;
+}
+
+.requestForm__chip:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.requestForm__hint {
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.requestForm__toggleLine {
+    height: 41px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--requestForm-muted);
+    font-size: 14px;
+    letter-spacing: 0.28px;
+}
+
+.requestForm__toggle {
+    width: 41px;
+    height: 20px;
+    padding: 2px;
+    border: 0;
+    border-radius: 32px;
+    background: var(--requestForm-blue);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    cursor: pointer;
+    transition: background 0.16s;
+}
+
+.requestForm__toggle::before {
+    content: '';
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.42);
+    transition: transform 0.16s, background 0.16s;
+}
+
+.requestForm__toggle[aria-checked='true'] {
+    background: #8ee9dc;
+}
+
+.requestForm__toggle[aria-checked='true']::before {
+    transform: translateX(21px);
+    background: #fff;
+}
+
+.requestForm__dateGroup {
+    margin-bottom: 16px;
+}
+
+.requestForm__dateLabel {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    letter-spacing: 0.24px;
+}
+
+.requestForm__dateWrap {
+    position: relative;
+}
+
+.requestForm__dateWrap input {
+    height: 41px;
+    padding: 0 48px 0 24px;
+    border: 0;
+    background: #171717;
+    color: #fff;
+    color-scheme: dark;
+}
+
+.requestForm__dateWrap input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    width: 22px;
+    height: 22px;
+    cursor: pointer;
+}
+
+.requestForm__calendar {
+    position: absolute;
+    right: 23px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    opacity: 0.65;
+}
+
+.requestForm__info {
+    width: 14px;
+    height: 14px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #41464b;
+    color: #b3b5b7;
+    font: 600 10px Arial, sans-serif;
+    cursor: help;
+}
+
+.requestForm__publicationHint {
+    margin: 18px 0 0;
+    color: var(--requestForm-muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.requestForm__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.requestForm__primaryAction,
+.requestForm__draftAction {
+    width: 100%;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    transition: background 0.16s, opacity 0.16s;
+}
+
+.requestForm__primaryAction {
+    height: 46px;
+    border-radius: 12px;
+    background: #fff;
+    color: #2f2f2f;
+    font-size: 14px;
+    letter-spacing: 0.28px;
+}
+
+.requestForm__primaryAction:hover:not(:disabled) {
+    background: #f0f0f0;
+}
+
+.requestForm__draftAction {
+    height: 32px;
+    border-radius: 8px;
+    background: #303030;
+    color: #fff;
+    font-size: 12px;
+}
+
+.requestForm__draftAction:hover:not(:disabled) {
+    background: #3c3c3c;
+}
+
+.requestForm__primaryAction:disabled,
+.requestForm__draftAction:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.requestForm__actionsInline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.requestForm__actionsInline .requestForm__primaryAction,
+.requestForm__actionsInline .requestForm__draftAction {
+    flex: 1 1 160px;
+    width: auto;
+}
+
+.requestForm__error {
+    margin: 14px 0 0;
+    color: #ff8380;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.requestForm__notice {
+    margin: 14px 0 0;
+    color: #b4f5eb;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+@media (max-width: 1100px) {
+    .requestForm__layout {
+        grid-template-columns: minmax(0, 1fr) 320px;
+    }
+
+    .requestForm__panel {
+        padding: 32px 24px;
+    }
+
+    .requestForm__row--primary {
+        grid-template-columns: minmax(0, 1fr) 210px;
+    }
+
+    .requestForm__row--three {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 860px) {
+    .requestForm__layout {
+        grid-template-columns: 1fr;
+    }
+
+    .requestForm__publication {
+        position: static;
+        grid-row: 1;
+        padding: 28px 20px;
+    }
+
+    .requestForm__panel {
+        padding: 28px 20px;
+    }
+
+    .requestForm__row--primary,
+    .requestForm__row,
+    .requestForm__row--three {
+        grid-template-columns: 1fr;
+    }
+
+    .requestForm__sectionTitle,
+    .requestForm__pubTitle {
+        margin-bottom: 20px;
+    }
+
+    .requestForm__section + .requestForm__section {
+        margin-top: 28px;
+    }
+}
+
+@media (max-width: 420px) {
+    .requestForm__panel {
+        border-radius: 24px;
+        padding: 24px 16px;
+    }
+
+    .requestForm__publication {
+        padding: 24px 16px;
+    }
+
+    .requestForm__chip {
+        padding: 0 16px;
+    }
+}

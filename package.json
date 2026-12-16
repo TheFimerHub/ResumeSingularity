@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "node --test tests/debug109.test.mjs tests/recruitmentForm.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

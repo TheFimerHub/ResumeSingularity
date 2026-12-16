@@ -1,16 +1,22 @@
-import { BrowserRouter as Router, Routes, Route, useLocation, useParams, Navigate } from 'react-router-dom';
-import { useEffect, useRef, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType, useParams, Navigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CareerCenter from './pages/CareerCenter.jsx';
+import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
+import { getStoredRole, isAuthenticated } from './services/authApi.js';
 import Students from "./pages/Students.jsx";
 import Resume from "./pages/Resume.jsx";
 import Settings from "./pages/Settings.jsx";
 import Chats from "./pages/Chats.jsx";
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
-import FloatingButton from './components/floatingButton/FloatingButton.jsx';
 import Auth from './pages/Auth.jsx';
 import StatusError from './pages/StatusError.jsx';
 import ResumeCreator from './pages/ResumeCreator.jsx';
 import ProjectsPage from './pages/ProjectsPage.jsx';
+import ProjectPage from './pages/ProjectPage.jsx';
+import RecruitmentRequestsPage from './pages/RecruitmentRequestsPage.jsx';
+import CreateRecruitmentRequestPage from './pages/CreateRecruitmentRequestPage.jsx';
+import RecruitmentRequestPage from './pages/RecruitmentRequestPage.jsx';
+import Account from './pages/Account.jsx';
 import { routerBasename } from './utils/appBase.js';
 import AnalyticsPageViews from './components/analytics/AnalyticsPageViews.jsx';
 
@@ -26,15 +32,35 @@ const ProfileIdRedirect = () => {
 };
 
 /**
- * `/` — CareerCenter.
- * `/#projects` — заглушка «страница в разработке».
+ * `/` — единый новый лендинг: для гостя и для авторизованного рекрутера
+ * (с рабочим header приложения), центр карьеры для студента.
+ * `/#projects` — старая ссылка: корректный редирект на новый каталог.
  */
 const CareerOrLegacyHome = () => {
   const { hash } = useLocation();
   if (hash === '#projects') {
-    return <ProjectsPage />;
+    return <Navigate to="/projects" replace />;
   }
-  return <CareerCenter />;
+  if (isAuthenticated()) {
+    if (getStoredRole() === 'STUDENT') {
+      return <CareerCenter />;
+    }
+    return <EmbeddedLanding variant="recruiter" />;
+  }
+  return <EmbeddedLanding />;
+};
+
+/** Якоря и «Назад»/«Вперёд» браузера не трогаем: там своя позиция прокрутки. */
+const ScrollToTop = () => {
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+
+  useLayoutEffect(() => {
+    if (hash || navigationType === 'POP') return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash, navigationType]);
+
+  return null;
 };
 
 const AppRoutes = () => {
@@ -61,11 +87,37 @@ const AppRoutes = () => {
   return (
       <>
         <AnalyticsPageViews />
+        <ScrollToTop />
         <Routes>
           <Route path='/' element={<CareerOrLegacyHome />} />
           <Route path='/login' element={<Auth />} />
           <Route path='/registration' element={<Auth />} />
           <Route path='/forgot-password' element={<Auth />} />
+          <Route path='/projects' element={
+            <ProtectedRoute>
+              <ProjectsPage />
+            </ProtectedRoute>
+          } />
+          <Route path='/projects/:id' element={
+            <ProtectedRoute>
+              <ProjectPage />
+            </ProtectedRoute>
+          } />
+          <Route path='/recruitment-requests' element={
+            <ProtectedRoute>
+              <RecruitmentRequestsPage />
+            </ProtectedRoute>
+          } />
+          <Route path='/recruitment-requests/new' element={
+            <ProtectedRoute>
+              <CreateRecruitmentRequestPage />
+            </ProtectedRoute>
+          } />
+          <Route path='/recruitment-requests/:id' element={
+            <ProtectedRoute>
+              <RecruitmentRequestPage />
+            </ProtectedRoute>
+          } />
           <Route path='/students' element={
             <ProtectedRoute>
               <Students />
@@ -92,7 +144,11 @@ const AppRoutes = () => {
           <Route path='/resume/:id' element={<ProfileIdRedirect />} />
           <Route path='/studentsResume/:id' element={<ProfileIdRedirect />} />
           <Route path='/settings' element={<Navigate to="/profile" replace />} />
-          <Route path='/account' element={<Navigate to="/profile" replace />} />
+          <Route path='/account' element={
+            <ProtectedRoute>
+              <Account />
+            </ProtectedRoute>
+          } />
           <Route path='/chats' element={
             <ProtectedRoute>
               <Chats />
@@ -103,7 +159,6 @@ const AppRoutes = () => {
           <Route path='/error/:code' element={<StatusError />} />
           <Route path='*' element={<StatusError code="404" />} />
         </Routes>
-        <FloatingButton />
 
         {isRouteLoading && (
             <div className="appRouteLoader" aria-label="Загрузка страницы">

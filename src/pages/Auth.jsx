@@ -4,8 +4,17 @@ import LoginModal from '../components/auth/LoginModal.jsx';
 import RegisterModal from '../components/auth/RegisterModal.jsx';
 import RegisterForm from '../components/auth/RegisterForm.jsx';
 import ForgotPasswordModal from '../components/auth/ForgotPasswordModal.jsx';
-import { EMAIL_CONFIRMATION_PENDING_KEY, fetchAuthMe, isAuthenticated } from '../services/authApi.js';
+import {
+    EMAIL_CONFIRMATION_PENDING_KEY,
+    EMAIL_CONFIRMATION_EMAIL_KEY,
+    REGISTRATION_PENDING_ROLE_KEY,
+    REGISTRATION_USERNAME_KEY,
+    fetchAuthMe,
+    isAuthenticated,
+} from '../services/authApi.js';
+import { getRecruiterMe } from '../services/getApi.js';
 import { resolveStudentOnboarding } from '../services/studentOnboardingApi.js';
+import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 
 const Auth = () => {
     const location = useLocation();
@@ -36,15 +45,99 @@ const Auth = () => {
 
     const resolvePostAuthPath = async (fallback = '/students') => {
         try {
-            const me = await fetchAuthMe();
+            const me = await fetchAuthMe({ stage: 'auth.postLogin.me' });
             const role = String(me?.role || '').toUpperCase();
+            logDebug109(() => ({
+                scenario: 'authMe.load',
+                stage: 'auth.postLogin.me',
+                ok: true,
+                flags: {
+                    role,
+                    emailVerified: me?.emailVerified === true,
+                    emailVerifiedProvided: me?.emailVerified != null,
+                    emailProvided: Boolean(String(me?.email || '').trim()),
+                },
+            }));
+
             if (role === 'STUDENT') {
                 const { path } = await resolveStudentOnboarding();
+                logDebug109(() => ({
+                    scenario: 'auth.login',
+                    stage: 'auth.postLogin.redirect',
+                    ok: true,
+                    flags: { destinationKind: path ? 'studentOnboarding' : 'studentResume' },
+                }));
                 return path || '/resume/create';
             }
-        } catch {
-            /* fall through */
+
+            if (role === 'RECRUITER') {
+                if (me?.emailVerified === false) {
+                    sessionStorage.setItem(EMAIL_CONFIRMATION_PENDING_KEY, '1');
+                    sessionStorage.setItem(REGISTRATION_PENDING_ROLE_KEY, 'recruiter');
+                    if (me.username) {
+                        sessionStorage.setItem(REGISTRATION_USERNAME_KEY, me.username);
+                    }
+                    let email = String(me.email || '').trim();
+                    if (!email) {
+                        let fallbackOk = false;
+                        let fallbackErrorType = null;
+                        try {
+                            const card = await getRecruiterMe();
+                            fallbackOk = true;
+                            email = String(card?.email || '').trim();
+                            logDebug109(() => ({
+                                scenario: 'recruiterMe.load',
+                                stage: 'auth.postLogin.emailFallback',
+                                ok: true,
+                                ids: { cardId: card?.id },
+                                flags: { emailProvided: Boolean(email) },
+                            }));
+                        } catch (err) {
+                            fallbackErrorType = errorTypeOf(err);
+                            email = '';
+                        } finally {
+                            if (!fallbackOk || fallbackErrorType) {
+                                logDebug109(() => ({
+                                    scenario: 'recruiterMe.load',
+                                    stage: 'auth.postLogin.emailFallback',
+                                    ok: false,
+                                    errorType: fallbackErrorType,
+                                }));
+                            }
+                        }
+                    }
+                    if (email) sessionStorage.setItem(EMAIL_CONFIRMATION_EMAIL_KEY, email);
+                    logDebug109(() => ({
+                        scenario: 'auth.login',
+                        stage: 'auth.postLogin.redirect',
+                        ok: true,
+                        flags: { destinationKind: 'registration' },
+                    }));
+                    return '/registration?role=recruiter';
+                }
+                logDebug109(() => ({
+                    scenario: 'auth.login',
+                    stage: 'auth.postLogin.redirect',
+                    ok: true,
+                    flags: { destinationKind: 'recruitmentRequests' },
+                }));
+                return '/recruitment-requests';
+            }
+        } catch (err) {
+            logDebug109(() => ({
+                scenario: 'authMe.load',
+                stage: 'auth.postLogin.me',
+                ok: false,
+                errorType: errorTypeOf(err),
+            }));
         }
+
+        logDebug109(() => ({
+            scenario: 'auth.login',
+            stage: 'auth.postLogin.redirect',
+            ok: true,
+            flags: { destinationKind: 'fallback' },
+        }));
         return fallback;
     };
 
@@ -110,12 +203,12 @@ const Auth = () => {
             navigate('/resume/create', { replace: true });
             return;
         }
-        const loginLine = username ? ` Логин для входа: ${username}.` : '';
-        if (role === 'student') {
-            alert(`Аккаунт создан! Профиль появится у рекрутеров после модерации администратором.${loginLine}`);
-        } else {
-            alert(`Заявка на регистрацию принята. Вход будет доступен после одобрения администратором.${loginLine}`);
+        if (role === 'recruiter') {
+            navigate('/profile', { replace: true });
+            return;
         }
+        const loginLine = username ? ` Логин для входа: ${username}.` : '';
+        alert(`Аккаунт создан! Профиль появится у рекрутеров после модерации администратором.${loginLine}`);
         goToLogin();
     };
 

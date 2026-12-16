@@ -874,6 +874,104 @@
     color: #3E8EFF;
 }
 
+/* Справочник городов рендерится порталом в body: родительский scroll его не обрезает */
+.city-dropdown {
+    position: fixed;
+    z-index: 1100;
+    box-sizing: border-box;
+    padding: 8px;
+    max-height: 300px;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+/* Светлая тема десктопа сохраняется и после выноса списка из контейнера фильтров */
+.city-dropdown--light {
+    background-color: #f5f5f5;
+    border: 1px solid #E4E4E4;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.city-dropdown--light .specialty-option {
+    color: #141414;
+}
+
+.city-dropdown--light .specialty-option:hover {
+    background-color: #e8e8e8;
+}
+
+.city-dropdown--light .specialty-option.selected {
+    background-color: #e0e0e0;
+}
+
+.city-dropdown .specialty-option {
+    min-width: 0;
+    padding-right: 36px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.city-search {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    margin-bottom: 8px;
+    border: 1px solid #D8D8D8;
+    border-radius: 6px;
+    background: #fff;
+    color: #141414;
+    font-size: 15px;
+    font-family: 'StratosSemiLight', sans-serif;
+    outline: none;
+}
+
+.city-search:focus {
+    border-color: #3E8EFF;
+}
+
+.city-status {
+    padding: 10px 16px;
+    color: #fff;
+    font-size: 14px;
+    font-family: 'StratosSemiLight', sans-serif;
+}
+
+.city-dropdown--light .city-status {
+    color: #525252;
+}
+
+.city-status--error,
+.city-dropdown--light .city-status--error {
+    color: #E95A57;
+}
+
+.city-load-more {
+    width: calc(100% - 16px);
+    margin: 8px;
+    padding: 8px 12px;
+    border: 1px solid #525252;
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font-size: 14px;
+    font-family: 'StratosSemiLight', sans-serif;
+    cursor: pointer;
+}
+
+.city-load-more:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.city-dropdown--light .city-load-more {
+    color: #525252;
+}
+
 .action-buttons {
     display: flex;
     gap: 16px;
