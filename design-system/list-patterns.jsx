@@ -54,7 +54,7 @@ export function ListFilters({ options, value, onChange, label }) {
 
 export function ListSort({ label = 'Сортировка', options, value, onChange, icon }) {
   return (
-    <Field label={label} hideLabel prefix={icon} options={options.map(({ id, label }) => [id, label])}
+    <Field label={label} hideLabel variant="toolbar" prefix={icon} options={options.map(({ id, label }) => [id, label])}
       value={value} onChange={(event) => onChange(event.target.value)} />
   );
 }

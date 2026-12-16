@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Header from '../../header/Header.jsx';
 import { Button } from '../../../../design-system/components.jsx';
 import { EmptyState, ListTabs } from '../../../../design-system/list-patterns.jsx';
+import { Toast } from '../../../../design-system/toast.jsx';
 import { Icon } from '../../../../design-system/icons/index.jsx';
 import RequestCard from './RequestCard.jsx';
 import RequestFilters from './RequestFilters.jsx';
@@ -102,8 +103,9 @@ const RecruiterRequestsPage = () => {
 
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
-    const [actionError, setActionError] = useState('');
-    const [notice, setNotice] = useState('');
+    const [notification, setNotification] = useState(null);
+    const dismissToast = useCallback(() => setNotification(null), []);
+    const notify = (message, tone = 'success') => setNotification({ message, tone });
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
     const [archivingId, setArchivingId] = useState(null);
@@ -114,7 +116,6 @@ const RecruiterRequestsPage = () => {
         generation.current = token;
         setLoading(true);
         setLoadError('');
-        setActionError('');
 
         const [specialityResult, cityResult] = await Promise.allSettled([
             getAllSpecialities(),
@@ -207,7 +208,7 @@ const RecruiterRequestsPage = () => {
     useEffect(() => {
         const message = location.state?.notice;
         if (!message) return;
-        setNotice(message);
+        setNotification({ message, tone: 'success' });
         navigate(location.pathname, { replace: true, state: null });
     }, [location.pathname, location.state, navigate]);
 
@@ -336,8 +337,6 @@ const RecruiterRequestsPage = () => {
 
     const handleTabChange = (nextTab) => {
         setTab(nextTab);
-        setNotice('');
-        setActionError('');
     };
 
     const handleOpenResponses = (request) => {
@@ -345,8 +344,6 @@ const RecruiterRequestsPage = () => {
         setTab('responses');
         setResponseStatusFilter('');
         setResponseRequestFilter(request?.id == null ? '' : String(request.id));
-        setNotice('');
-        setActionError('');
     };
 
     const handleClearResponseRequest = () => {
@@ -357,16 +354,14 @@ const RecruiterRequestsPage = () => {
         if (!request?.id || request.status !== 'OPEN' || archivingId) return;
         if (!window.confirm('Закрыть набор по этой заявке?')) return;
         setArchivingId(String(request.id));
-        setActionError('');
-        setNotice('');
         try {
             await closeRecruitmentRequest(request.id);
             setRequests((current) => current.map((row) => (
                 String(row.id) === String(request.id) ? { ...row, status: 'CLOSED' } : row
             )));
-            setNotice('Заявка закрыта');
+            notify('Заявка закрыта');
         } catch (failure) {
-            setActionError(failure.message || 'Не удалось закрыть заявку');
+            notify(failure.message || 'Не удалось закрыть заявку', 'error');
         } finally {
             setArchivingId(null);
         }
@@ -382,16 +377,14 @@ const RecruiterRequestsPage = () => {
         if (!confirmed) return;
 
         setArchivingId(String(request.id));
-        setNotice('');
-        setActionError('');
         try {
             await archiveRecruitmentRequest(request.id);
             setRequests((current) => current.map((row) => (
                 String(row.id) === String(request.id) ? { ...row, status: 'ARCHIVED' } : row
             )));
-            setNotice('Заявка отправлена в архив');
+            notify('Заявка отправлена в архив');
         } catch (archiveError) {
-            setActionError(archiveError?.message || 'Не удалось отправить заявку в архив');
+            notify(archiveError?.message || 'Не удалось отправить заявку в архив', 'error');
         } finally {
             setArchivingId(null);
         }
@@ -403,13 +396,11 @@ const RecruiterRequestsPage = () => {
 
         const stats = requestStats[String(response.requestId)];
         if (accept && stats && stats.needed > 0 && stats.accepted >= stats.needed) {
-            setActionError('Все места по заявке уже заняты');
+            notify('Все места по заявке уже заняты', 'error');
             return;
         }
 
         setBusyResponse({ id: response.id, requestId: response.requestId });
-        setNotice('');
-        setActionError('');
         try {
             if (accept) {
                 await acceptRecruitmentResponse(response.requestId, response.id);
@@ -422,9 +413,9 @@ const RecruiterRequestsPage = () => {
                     ? { ...row, status: accept ? 'ACCEPTED' : 'REJECTED' }
                     : row
             )));
-            setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
+            notify(accept ? 'Отклик принят' : 'Отклик отклонён');
         } catch (decisionError) {
-            setActionError(decisionError?.message || 'Не удалось обновить отклик');
+            notify(decisionError?.message || 'Не удалось обновить отклик', 'error');
         } finally {
             setBusyResponse(null);
         }
@@ -440,7 +431,7 @@ const RecruiterRequestsPage = () => {
 
     return (
         <div className="requestsList ds" data-role="employer">
-            <Header />
+            <Header designSystem />
             <main className="requestsList__main">
                 <header className="requestsList__heading">
                     <h1>Мои заявки</h1>
@@ -458,8 +449,6 @@ const RecruiterRequestsPage = () => {
                     ]}
                 />
 
-                {notice && <p className="requestsList__notice" role="status">{notice}</p>}
-                {actionError && <p className="requestsList__error" role="alert">{actionError}</p>}
                 {dictionaryWarning && <p className="requestsList__note">{dictionaryWarning}</p>}
                 {loading && <p className="requestsList__note" role="status">Загрузка заявок…</p>}
                 {!loading && loadError && (
@@ -584,6 +573,7 @@ const RecruiterRequestsPage = () => {
                     )}
                 </div>
             </main>
+            <Toast notification={notification} onDismiss={dismissToast} />
         </div>
     );
 };

@@ -14,7 +14,7 @@ export function Button({ as: Element = 'button', children, variant = 'primary', 
   );
 }
 
-export function Field({ label, hideLabel = false, hint, error, prefix, options, disabled, readOnly, ...props }) {
+export function Field({ label, hideLabel = false, variant = 'default', hint, error, prefix, options, disabled, readOnly, ...props }) {
   const id = useId();
   const locked = disabled || readOnly;
   const note = error || hint || (disabled ? 'Недоступно' : readOnly ? 'Только для чтения' : undefined);
@@ -26,7 +26,7 @@ export function Field({ label, hideLabel = false, hint, error, prefix, options, 
   return (
     <div className="ds-field" data-disabled={disabled || undefined}>
       <label htmlFor={id} className={hideLabel ? "ds-field-label--hidden" : undefined}>{label}</label>
-      <div className="ds-control" data-locked={locked || undefined}>
+      <div className="ds-control" data-variant={variant} data-locked={locked || undefined}>
         {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
         {options ? (
           <select {...inputProps}>

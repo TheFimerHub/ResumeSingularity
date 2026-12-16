@@ -65,9 +65,15 @@
   color: var(--ds-text-placeholder);
 }
 .ds-control input::placeholder { color: var(--ds-text-placeholder); opacity: 1; }
-.ds-control:not([data-locked]) :is(input, select):hover { border-bottom-color: var(--ds-border-hover); }
+.ds-control:not([data-locked], [data-variant="toolbar"]) :is(input, select):hover { border-bottom-color: var(--ds-border-hover); }
 .ds-control :is(input, select)[aria-invalid="true"],
 .ds-control :is(input, select)[aria-invalid="true"]:hover { border-bottom-color: var(--ds-error-text); }
+.ds-control[data-variant="toolbar"] select {
+  border-bottom: 0;
+  border-radius: var(--ds-radius-button);
+  background: var(--ds-surface-control);
+}
+.ds-control[data-variant="toolbar"] select:hover { background: var(--ds-surface-panel); }
 .ds-control :is(select, [readonly], :disabled) { padding-inline-end: 40px; }
 .ds-control [readonly] {
   border-color: transparent; border-radius: var(--ds-radius-field);

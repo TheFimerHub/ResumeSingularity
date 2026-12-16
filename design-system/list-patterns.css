@@ -16,7 +16,7 @@
   border-radius: var(--ds-radius-field) var(--ds-radius-field) 0 0;
   background: transparent;
   color: var(--ds-text-secondary);
-  font: var(--ds-font-button);
+  font: var(--ds-font-body);
   cursor: pointer;
 }
 
@@ -55,18 +55,23 @@
   flex-wrap: wrap;
   gap: var(--ds-space-xs);
   min-inline-size: 0;
+  inline-size: fit-content;
+  padding: var(--ds-space-xs);
+  border-radius: var(--ds-radius-button);
+  background: var(--ds-surface-control);
 }
 
 .ds-list-filters .ds-button {
-  border-radius: var(--ds-radius-pill);
+  min-height: 36px;
+  border-radius: var(--ds-radius-field);
   color: var(--ds-text-secondary);
 }
 
 .ds-list-filters .ds-button[aria-pressed="true"] {
-  --button-bg: var(--ds-accent-subtle);
-  --button-hover: color-mix(in srgb, var(--ds-accent-subtle), var(--ds-accent-solid) 15%);
-  --button-pressed: var(--ds-accent-subtle);
-  color: var(--ds-accent-text);
+  --button-bg: var(--ds-action-primary);
+  --button-hover: var(--ds-action-primary-hover);
+  --button-pressed: var(--ds-action-primary-pressed);
+  color: var(--ds-text-on-primary);
 }
 
 .ds-action-menu {
