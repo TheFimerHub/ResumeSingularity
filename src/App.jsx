@@ -2,7 +2,9 @@ import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType,
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CareerCenter from './pages/CareerCenter.jsx';
 import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
-import { getStoredRole, isAuthenticated } from './services/authApi.js';
+import SessionProvider from './components/auth/SessionProvider.jsx';
+import SessionFeedback from './components/auth/SessionFeedback.jsx';
+import { useSession } from './components/auth/sessionContext.js';
 import Students from "./pages/Students.jsx";
 import Resume from "./pages/Resume.jsx";
 import Settings from "./pages/Settings.jsx";
@@ -38,11 +40,13 @@ const ProfileIdRedirect = () => {
  */
 const CareerOrLegacyHome = () => {
   const { hash } = useLocation();
+  const { status, role } = useSession();
   if (hash === '#projects') {
     return <Navigate to="/projects" replace />;
   }
-  if (isAuthenticated()) {
-    if (getStoredRole() === 'STUDENT') {
+  if (status === 'checking') return <SessionFeedback />;
+  if (status === 'authenticated') {
+    if (role === 'STUDENT') {
       return <CareerCenter />;
     }
     return <EmbeddedLanding variant="recruiter" />;
@@ -172,7 +176,9 @@ const AppRoutes = () => {
 function App() {
   return (
     <Router basename={routerBasename}>
-        <AppRoutes />
+        <SessionProvider>
+            <AppRoutes />
+        </SessionProvider>
     </Router>
   )
 }

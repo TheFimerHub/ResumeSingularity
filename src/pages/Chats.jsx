@@ -1,5 +1,5 @@
 import React from 'react';
-import '../components/projects/projects.css';
+import './chatsPlaceholder.css';
 import dogRepairmanImg from '../assets/other/dog-repairman.png';
 
 const ChatsPage = () => (

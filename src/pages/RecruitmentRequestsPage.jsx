@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruiterRequestsPage from '../components/recruitment/requests/RecruiterRequestsPage.jsx';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
-import { getStoredRole } from '../services/authApi.js';
+import { useSession } from '../components/auth/sessionContext.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
     createRecruitmentDraft,
@@ -31,7 +31,7 @@ const FILTERS = [
 ];
 
 const StudentRequestsPage = () => {
-    const role = getStoredRole();
+    const { role } = useSession();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
     const [status, setStatus] = useState('');
@@ -282,7 +282,7 @@ const StudentRequestsPage = () => {
  * каталог открытых заявок с откликом.
  */
 const RecruitmentRequestsPage = () => {
-    const role = getStoredRole();
+    const { role } = useSession();
     if (role === 'RECRUITER') {
         return <RecruiterRequestsPage />;
     }

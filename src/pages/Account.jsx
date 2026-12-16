@@ -37,7 +37,7 @@ const Account = () => {
 
     useEffect(() => {
         let cancelled = false;
-        fetchAuthMe({ notify: false })
+        fetchAuthMe()
             .then((me) => {
                 if (cancelled) return;
                 const nextEmail = String(me?.email || '');

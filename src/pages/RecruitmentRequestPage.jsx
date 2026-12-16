@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import { requestTitle } from '../components/recruitment/requests/requestUtils.js';
 import RecruitmentRequestForm from '../components/recruitment/RecruitmentRequestForm.jsx';
-import { getStoredRole } from '../services/authApi.js';
+import { useSession } from '../components/auth/sessionContext.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
@@ -45,7 +45,7 @@ const readyLabel = (value) => {
 
 const RecruitmentRequestPage = () => {
     const { id } = useParams();
-    const role = getStoredRole();
+    const { role } = useSession();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
     const [cardId, setCardId] = useState(null);

@@ -1099,7 +1099,7 @@ const ResumeCreator = () => {
                             course: toApiCourse(profile.course),
                             city: profile.city.trim(),
                         });
-                        const me = await fetchAuthMe();
+                        const me = await fetchAuthMe({ reload: true });
                         markStudentRegistrationCompleted(me?.id);
                         needsCompleteRegistrationRef.current = false;
                     } catch (regErr) {
@@ -1128,7 +1128,7 @@ const ResumeCreator = () => {
 
                 let authMe = null;
                 try {
-                    authMe = await fetchAuthMe();
+                    authMe = await fetchAuthMe({ reload: true });
                 } catch {
                     authMe = null;
                 }

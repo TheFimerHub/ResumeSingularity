@@ -11,8 +11,8 @@ import {
  * Определяет этап и путь для текущего студента.
  * Для не-студентов возвращает null.
  */
-export const resolveStudentOnboarding = async () => {
-    const authMe = await fetchAuthMe();
+export const resolveStudentOnboarding = async (session) => {
+    const authMe = session ?? await fetchAuthMe();
     const role = String(authMe?.role || '').toUpperCase();
     if (role !== 'STUDENT') {
         return { authMe, stage: null, path: null, studentMe: null, readiness: null };

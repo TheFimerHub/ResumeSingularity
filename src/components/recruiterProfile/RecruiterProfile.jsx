@@ -53,7 +53,7 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     const [emailVerified, setEmailVerified] = useState(false);
     useEffect(() => {
         let cancelled = false;
-        fetchAuthMe({ notify: false }).then((me) => {
+        fetchAuthMe().then((me) => {
             if (cancelled) return;
             setAccountEmail(me.email || profile?.email || '');
             setEmailVerified(me.emailVerified === true);

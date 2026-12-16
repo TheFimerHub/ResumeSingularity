@@ -1,7 +1,6 @@
 import { apiClientJson } from '../utils/apiClient.js';
 import { API_BASE_URL } from '../config/api.js';
-import { clearLocalAuth, refreshSession } from './authApi.js';
-import { appPath } from '../utils/appBase.js';
+import { requestWithSession } from './sessionRequest.js';
 
 /** PATCH /student/me — своя карточка после саморегистрации. */
 export const patchStudentMe = (body) =>
@@ -79,17 +78,7 @@ const postRecruiterPhotoOnce = (recruiterId, file) => {
 
 /** POST /recruiter/photo/{id} — multipart, поле avatarFile. */
 export const uploadRecruiterPhoto = async (recruiterId, file) => {
-    let response = await postRecruiterPhotoOnce(recruiterId, file);
-    if (response.status === 401) {
-        try {
-            await refreshSession();
-            response = await postRecruiterPhotoOnce(recruiterId, file);
-        } catch {
-            clearLocalAuth();
-            window.location.href = appPath('login');
-            throw new Error('HTTP error! status: 401 - Unauthorized');
-        }
-    }
+    const response = await requestWithSession(() => postRecruiterPhotoOnce(recruiterId, file));
     if (response.status === 401) {
         throw new Error('HTTP error! status: 401 - Unauthorized');
     }
@@ -123,21 +112,7 @@ const postStudentPhotoOnce = (studentId, file) => {
  * 401 → refresh + один retry (как apiClient). 403 не сбрасывает сессию.
  */
 export const uploadStudentPhoto = async (studentId, file) => {
-    let response = await postStudentPhotoOnce(studentId, file);
-
-    if (response.status === 401) {
-        try {
-            await refreshSession();
-            response = await postStudentPhotoOnce(studentId, file);
-        } catch {
-            // Только если refresh реально упал — сессия мертва
-            clearLocalAuth();
-            window.location.href = appPath('login');
-            throw new Error('HTTP error! status: 401 - Unauthorized');
-        }
-    }
-
-    // После refresh всё ещё 401 — не убиваем сессию (права/ACL), отдаём ошибку выше
+    const response = await requestWithSession(() => postStudentPhotoOnce(studentId, file));
     if (response.status === 401) {
         throw new Error('HTTP error! status: 401 - Unauthorized');
     }

@@ -2,7 +2,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestWizard from '../components/recruitment/RecruitmentRequestWizard.jsx';
 import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
-import { getStoredRole } from '../services/authApi.js';
+import { useSession } from '../components/auth/sessionContext.js';
 import { createRecruitmentDraft, createRecruitmentRequest } from '../services/recruitmentApi.js';
 import { draftPayloadFromForm, payloadFromForm } from '../utils/recruitmentForm.js';
 import './requestsPage.css';
@@ -10,7 +10,9 @@ import './requestsPage.css';
 const CreateRecruitmentRequestPage = () => {
     const navigate = useNavigate();
 
-    if (getStoredRole() !== 'RECRUITER') {
+    const { role } = useSession();
+
+    if (role !== 'RECRUITER') {
         return <Navigate to="/recruitment-requests" replace />;
     }
 

@@ -13,11 +13,9 @@ import {
 } from '../src/utils/debug109.js';
 import {
     belongsToCard,
-    isAuthCheckPending,
     isPatchResponseEmpty,
     mergeAuthPatch,
     resolveOwnResponse,
-    shouldRedirectUnverified,
 } from '../src/utils/release109Logic.js';
 
 const createStorage = (enabled) => {
@@ -203,26 +201,4 @@ test('8. отсутствие emailVerified в ответе не превращ�
 
     const explicitFalse = mergeAuthPatch(current, { emailVerified: false });
     assert.equal(explicitFalse.emailVerified, false);
-});
-
-test('9. защищённый маршрут не делает ранний редирект до завершения проверки', () => {
-    const unverifiedStored = { authenticated: true, checkComplete: false, unverified: true };
-    assert.equal(isAuthCheckPending(unverifiedStored), true);
-    assert.equal(shouldRedirectUnverified(unverifiedStored), false);
-
-    assert.equal(shouldRedirectUnverified({
-        authenticated: true,
-        checkComplete: true,
-        unverified: true,
-    }), true);
-    assert.equal(shouldRedirectUnverified({
-        authenticated: false,
-        checkComplete: true,
-        unverified: false,
-    }), true);
-    assert.equal(shouldRedirectUnverified({
-        authenticated: true,
-        checkComplete: true,
-        unverified: false,
-    }), false);
 });

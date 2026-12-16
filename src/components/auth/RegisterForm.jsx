@@ -539,7 +539,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                 city: formData.campus,
             });
             try {
-                const me = await fetchAuthMe();
+                const me = await fetchAuthMe({ reload: true });
                 markStudentRegistrationCompleted(me?.id);
             } catch {
                 /* флаг только против повторного письма */

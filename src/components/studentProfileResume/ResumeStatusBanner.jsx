@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
     RESUME_BANNER_STATUS,
     formatMissingProfileFields,
     formatRejectionMessage,
     resolveResumeBannerStatus,
 } from '../../utils/studentOnboarding.js';
-import { fetchAuthMe, getStoredAccountStatus, getStoredUserId } from '../../services/authApi.js';
+import { fetchAuthMe } from '../../services/authApi.js';
+import { useSession } from '../auth/sessionContext.js';
 import { submitStudentForReview } from '../../services/accountApi.js';
 import alertIcon from '../../assets/icons/resume-status-alert.svg';
 import progressIcon from '../../assets/icons/resume-status-progress.svg';
@@ -16,39 +17,12 @@ const NOT_SUBMITTED_TEXT = 'Заполните и проверьте все об
     + 'После одобрения ваша страница будет доступна для работодателей.';
 
 const ResumeStatusBanner = ({ accountStatus, userId }) => {
-    const [bannerStatus, setBannerStatus] = useState(null);
-    const [rejectionText, setRejectionText] = useState('');
+    const { me } = useSession();
+    const authMe = me || { id: userId, accountStatus };
+    const bannerStatus = resolveResumeBannerStatus(authMe);
+    const rejectionText = formatRejectionMessage(authMe);
     const [missingText, setMissingText] = useState('');
     const [submitting, setSubmitting] = useState(false);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const apply = (authMe) => {
-            if (cancelled) return;
-            setBannerStatus(resolveResumeBannerStatus(authMe));
-            setRejectionText(formatRejectionMessage(authMe));
-        };
-
-        const boot = async () => {
-            const localAuth = {
-                id: userId || getStoredUserId(),
-                accountStatus: accountStatus || getStoredAccountStatus() || '',
-            };
-            apply(localAuth);
-            try {
-                const authMe = await fetchAuthMe();
-                apply(authMe || localAuth);
-            } catch {
-                /* локальный fallback */
-            }
-        };
-
-        boot();
-        return () => {
-            cancelled = true;
-        };
-    }, [accountStatus, userId]);
 
     const submitResume = async () => {
         if (submitting) return;
@@ -56,9 +30,7 @@ const ResumeStatusBanner = ({ accountStatus, userId }) => {
         setMissingText('');
         try {
             await submitStudentForReview();
-            const authMe = await fetchAuthMe();
-            setBannerStatus(resolveResumeBannerStatus(authMe));
-            setRejectionText(formatRejectionMessage(authMe));
+            await fetchAuthMe({ reload: true });
         } catch (error) {
             const body = error?.responseBody;
             if (error?.status === 403 && body?.code === 'PROFILE_INCOMPLETE') {
