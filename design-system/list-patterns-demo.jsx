@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActionMenu, EmptyState, ListFilters, ListSort, ListTabs } from './list-patterns.jsx';
+import { ActionMenu, EmptyState, ListCard, ListFilters, ListSort, ListTabs } from './list-patterns.jsx';
 import { Button, Card, Panel, Status } from './components.jsx';
 import { Icon } from './icons/index.jsx';
 
@@ -10,6 +10,7 @@ const tabs = [
 const filters = [
   { id: 'all', label: 'Все' },
   { id: 'open', label: 'Открытые' },
+  { id: 'closed', label: 'Закрытые' },
   { id: 'draft', label: 'Черновики' },
 ];
 const sortOptions = [
@@ -25,7 +26,9 @@ export function ListPatternsDemo() {
   const requests = [
     { title: 'Дизайнер интерфейсов', count: 1 },
     { title: 'Аналитик данных', count: 2 },
-  ].filter(({ title }) => !archived.includes(title));
+    { title: 'Веб-разработчик', count: 0, closed: true },
+  ].filter(({ title, closed }) => !archived.includes(title)
+    && (filter === 'all' || (closed ? filter === 'closed' : filter === 'open')));
   if (sort === 'count') requests.sort((a, b) => b.count - a.count);
 
   return (
@@ -40,15 +43,15 @@ export function ListPatternsDemo() {
               icon={<Icon name="draft" size={24} />}
               action={<Button variant="secondary" onClick={() => { setFilter('all'); setArchived([]); }}>Показать все</Button>} />
           ) : requests.map((request) => (
-            <Card key={request.title}>
+            <ListCard key={request.title} closed={request.closed}>
               <div className="ds-section-heading">
                 <h4>{request.title}</h4>
                 <ActionMenu label={`Действия с заявкой «${request.title}»`}>
                   {(close) => <button type="button" onClick={() => { close(); setArchived(current => [...current, request.title]); }}>В архив</button>}
                 </ActionMenu>
               </div>
-              <div><Status tone="success">Открыта</Status></div>
-            </Card>
+              <div><Status tone={request.closed ? 'neutral' : 'success'}>{request.closed ? 'Закрыта' : 'Открыта'}</Status></div>
+            </ListCard>
           ))}
         </div>
       </div>

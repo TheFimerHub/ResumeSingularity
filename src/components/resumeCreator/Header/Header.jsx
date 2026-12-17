@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import './header.css';
 import { ProductHeader } from '../../../../design-system/header-pattern.jsx';
-import Logo from './Logo/Logo.jsx';
-import NavButton from './NavButton/NavButton.jsx';
-import IconButton from './IconButton/IconButton.jsx';
-import Avatar from './Avatar/Avatar.jsx';
-import partnerAvatar from '../../../assets/icons/partner-avatar.svg';
-import chatsIco from '../../../assets/icons/chatsIco.svg';
 import { getImageUrl } from '../../../config/api.js';
 import { getRecruiterMe, getStudentMe } from '../../../services/getApi.js';
 import { logoutServer } from '../../../services/authApi.js';
@@ -15,38 +8,31 @@ import { useSession } from '../../auth/sessionContext.js';
 import { hasStudentProfilePhoto } from '../../../utils/hasStudentProfilePhoto.js';
 
 const NAV_DEFS = [
-    { id: 'career', label: 'Центр карьеры', path: '/' },
+    { id: 'resume', label: 'Моё резюме', path: '/profile' },
+    { id: 'requests', label: 'Предложения', path: '/recruitment-requests', authOnly: true },
     { id: 'students', label: 'Студенты', path: '/students', recruiterOnly: true },
     { id: 'projects', label: 'Проекты', path: '/projects' },
-    { id: 'requests', label: 'Заявки', path: '/recruitment-requests', authOnly: true },
-    { id: 'resume', label: 'Резюме', path: '/profile' },
-    { id: 'vacancies', label: 'Вакансии', path: null, studentOnly: true },
 ];
 
 const navIdFromLocation = (pathname, hash) => {
     // ЛК студента (/profile) и просмотр резюме (/profile/:id) — активен «Резюме»
     if (pathname === '/profile' || /^\/profile\/[^/]+/.test(pathname)) return 'resume';
 
-    // Создание / редактирование — ни один пункт не активен
-    if (pathname.startsWith('/resume/create') || pathname.startsWith('/plug')) return null;
+    if (pathname === '/resume/create') return 'resume';
 
     if (pathname === '/students') return 'students';
     if (pathname === '/projects' || pathname.startsWith('/projects/')) return 'projects';
     if (pathname === '/recruitment-requests' || pathname.startsWith('/recruitment-requests/')) return 'requests';
     if (pathname === '/' && hash === '#projects') return 'projects';
-    if (pathname === '/') return 'career';
 
     return null;
 };
 
 const Header = ({
-    designSystem = false,
+    demoEmployer = false,
     navItems,
     activeNavId: activeNavIdProp,
     onNavChange,
-    /** Вакансии доступны только когда резюме заполнено до конца */
-    resumeComplete = false,
-    onMessagesClick,
     onAvatarClick,
     avatarSrc,
 }) => {
@@ -57,16 +43,16 @@ const Header = ({
     const isAuthed = status === 'authenticated';
     const userId = me?.id;
     const isRecruiter = role === 'RECRUITER';
-    const viewingStudent = isRecruiter && designSystem && location.pathname.startsWith('/profile/');
+    const isDemo = import.meta.env.DEV && demoEmployer && !isAuthed;
+    const showEmployerHeader = isRecruiter || isDemo;
+    const viewingStudent = isRecruiter && location.pathname.startsWith('/profile/');
     const routeActiveId = viewingStudent ? 'students' : navIdFromLocation(location.pathname, location.hash);
 
     const [loadedAvatarSrc, setLoadedAvatarSrc] = useState(null);
-    const [avatarExpanded, setAvatarExpanded] = useState(false);
 
     const [profileUser, setProfileUser] = useState({
         firstName: '',
         lastName: '',
-        roleLabel: '',
     });
 
     // Активный пункт только из роута (или явного пропа). Без локального «залипания».
@@ -74,11 +60,10 @@ const Header = ({
     const displayAvatarSrc = avatarSrc || loadedAvatarSrc;
 
     useEffect(() => {
-        setAvatarExpanded(false);
 
         if (!isAuthed) {
             setLoadedAvatarSrc(null);
-            setProfileUser({ firstName: '', lastName: '', roleLabel: '' });
+            setProfileUser({ firstName: '', lastName: '' });
             return undefined;
         }
 
@@ -93,7 +78,6 @@ const Header = ({
                 setProfileUser({
                     firstName: me.firstName || '',
                     lastName: me.lastName || '',
-                    roleLabel: 'Студент',
                 });
 
                 if (!avatarSrc && hasStudentProfilePhoto(me)) {
@@ -115,7 +99,6 @@ const Header = ({
                 setProfileUser({
                     firstName: me.firstName || '',
                     lastName: me.lastName || '',
-                    roleLabel: 'Партнер',
                 });
 
                 if (!avatarSrc) {
@@ -160,12 +143,12 @@ const Header = ({
 
                 if (!cancelled) {
                     setLoadedAvatarSrc(null);
-                    setProfileUser({ firstName: '', lastName: '', roleLabel: '' });
+                    setProfileUser({ firstName: '', lastName: '' });
                 }
             } catch {
                 if (!cancelled) {
                     setLoadedAvatarSrc(null);
-                    setProfileUser({ firstName: '', lastName: '', roleLabel: '' });
+                    setProfileUser({ firstName: '', lastName: '' });
                 }
             }
         };
@@ -181,39 +164,31 @@ const Header = ({
 
     const items = useMemo(() => {
         const partnerOrder = ['requests', 'students', 'projects'];
-        const source = navItems || (isRecruiter
+        const source = navItems || (showEmployerHeader
             ? partnerOrder.map((id) => NAV_DEFS.find((item) => item.id === id))
             : NAV_DEFS);
 
         return source
             .filter((item) => {
-                if (item.authOnly && !isAuthed) return false;
+                if (item.authOnly && !isAuthed && !isDemo) return false;
                 // «Студенты» — раздел партнёра, остальным ролям не показываем
-                if (item.recruiterOnly && !isRecruiter) return false;
-                // «Вакансии» — студенческий раздел: партнёру не показываем
-                if (item.studentOnly && isRecruiter) return false;
+                if (item.recruiterOnly && !showEmployerHeader) return false;
                 // Партнёру профиль доступен из меню аватара, а не из основной навигации
-                if (item.id === 'resume' && isRecruiter) return false;
+                if (item.id === 'resume' && showEmployerHeader) return false;
                 return true;
             })
             .map((item) => {
-                const isVacancies = item.id === 'vacancies';
-
-                const disabled = isVacancies
-                    ? !resumeComplete
-                    : Boolean(item.disabled);
-
                 let label = item.label;
-                if (isRecruiter && item.id === 'requests') label = 'Мои заявки';
+                if (showEmployerHeader && item.id === 'requests') label = 'Мои заявки';
 
                 return {
                     ...item,
                     label,
                     active: item.id === currentActive,
-                    disabled,
+                    disabled: Boolean(item.disabled),
                 };
             });
-    }, [navItems, currentActive, resumeComplete, isAuthed, isRecruiter]);
+    }, [navItems, currentActive, isAuthed, isDemo, showEmployerHeader]);
 
     const goAuthed = (path) => {
         if (isAuthed) {
@@ -225,18 +200,14 @@ const Header = ({
     };
 
     const defaultNavigate = (item) => {
-        if (item.id === 'career') {
-            navigate('/');
-            return;
-        }
-
         if (item.id === 'students') {
             goAuthed('/students');
             return;
         }
 
         if (item.id === 'projects') {
-            goAuthed('/projects');
+            if (demoEmployer) navigate('/projects?demo=1');
+            else goAuthed('/projects');
             return;
         }
 
@@ -266,37 +237,23 @@ const Header = ({
         defaultNavigate(item);
     };
 
-    const handleMessages = () => {
-        if (onMessagesClick) {
-            onMessagesClick();
-            return;
-        }
-
-        goAuthed('/chats');
-    };
-
-    const handleAvatar = (action) => {
-        if (action?.type === 'collapse') {
-            setAvatarExpanded(false);
-            return;
-        }
-
-        if (action?.type === 'expand') {
-            setAvatarExpanded(true);
-        }
-    };
-
     const handleAvatarMenu = async (actionId) => {
-        setAvatarExpanded(false);
+        if (actionId === 'login') {
+            goAuthed('/profile');
+            return;
+        }
+
+        if (actionId === 'profile') {
+            goAuthed('/profile');
+            return;
+        }
+
+        if (actionId === 'students') {
+            goAuthed('/students');
+            return;
+        }
 
         if (actionId === 'account') {
-            // У партнёра «Профиль» убран из основной навигации — ведём в тот же
-            // существующий раздел профиля через меню аватара.
-            if (isRecruiter) {
-                goAuthed('/profile');
-                return;
-            }
-
             if (onAvatarClick) {
                 onAvatarClick();
                 return;
@@ -320,94 +277,33 @@ const Header = ({
         }
     };
 
-    if (designSystem && isRecruiter) {
-        const name = [profileUser.firstName, profileUser.lastName].filter(Boolean).join(' ');
-        return (
-            <div className="ds-product-header-container" data-ds-theme data-role="employer">
-                <ProductHeader
-                    account={{
-                        name: name || 'Профиль',
-                        role: 'Работодатель',
-                        avatarSrc: displayAvatarSrc,
-                        avatar: 'partner-avatar',
-                        menu: [
-                            { id: 'account', label: 'Профиль' },
-                            { id: 'bug', label: 'Нашли ошибку?' },
-                            { id: 'logout', label: 'Выйти' },
-                        ],
-                    }}
-                    pages={items} onHome={() => navigate('/')} onNavigate={handleNavClick}
-                    onMessages={handleMessages} onAccountAction={handleAvatarMenu}
-                />
-            </div>
-        );
-    }
+    const name = [profileUser.firstName, profileUser.lastName].filter(Boolean).join(' ');
+    const account = isAuthed || isDemo ? {
+        name: isDemo ? 'Демо' : name || 'Профиль',
+        role: showEmployerHeader ? 'Работодатель' : 'Студент',
+        avatarSrc: displayAvatarSrc,
+        avatar: showEmployerHeader ? 'partner-avatar' : 'profileStockIco',
+        menu: isDemo ? [{ id: 'login', label: 'Войти' }] : [
+            ...(showEmployerHeader ? [{ id: 'profile', label: 'Мой профиль' }] : []),
+            { id: 'account', label: 'Настройки аккаунта' },
+            ...(!showEmployerHeader ? [{ id: 'students', label: 'Другие студенты' }] : []),
+            { id: 'bug', label: 'Нашли ошибку?' },
+            { id: 'logout', label: 'Выйти' },
+        ],
+    } : undefined;
 
     return (
-        <header className={`studentCreatorHeader${isRecruiter ? ' studentCreatorHeader--partner' : ''}`}>
-            <div className="studentCreatorHeader__inner">
-                <Logo />
-
-                <nav className="studentCreatorHeader__nav">
-                    {items.map((item) => (
-                        <NavButton
-                            key={item.id}
-                            active={item.active}
-                            disabled={item.disabled}
-                            variant={item.id === 'career' ? 'career' : ''}
-                            onClick={(event) => handleNavClick(event, item)}
-                        >
-                            {item.label}
-                        </NavButton>
-                    ))}
-                </nav>
-
-                <div className="studentCreatorHeader__actions">
-                    {isAuthed ? (
-                        <>
-                            <IconButton ariaLabel="Чаты" onClick={handleMessages}>
-                                <img
-                                    src={chatsIco}
-                                    alt=""
-                                    className="studentCreatorHeader__chatsIco"
-                                    width={20}
-                                    height={18}
-                                />
-                            </IconButton>
-
-                            <Avatar
-                                src={displayAvatarSrc || (role === 'RECRUITER' ? partnerAvatar : undefined)}
-                                onClick={handleAvatar}
-                                onMenuAction={handleAvatarMenu}
-                                alt="Профиль"
-                                expanded={avatarExpanded}
-                                firstName={profileUser.firstName}
-                                lastName={profileUser.lastName}
-                                roleLabel={profileUser.roleLabel}
-                            />
-                        </>
-                    ) : (
-                        <div className="studentCreatorHeader__authBtns">
-                            <button
-                                type="button"
-                                className="studentCreatorHeader__loginBtn studentCreatorHeader__loginBtn--register"
-                                onClick={() => navigate('/registration', { state: { from: location.pathname } })}
-                            >
-                                Регистрация
-                            </button>
-
-                            <button
-                                type="button"
-                                className="studentCreatorHeader__loginBtn studentCreatorHeader__loginBtn--login"
-                                onClick={() => navigate('/login', { state: { from: location.pathname } })}
-                            >
-                                Войти
-                            </button>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </header>
+        <div className="ds-product-header-container" data-ds-theme data-role={showEmployerHeader ? 'employer' : 'student'}>
+            <ProductHeader
+                account={account}
+                pages={items}
+                onHome={() => navigate('/landing')}
+                onNavigate={handleNavClick}
+                onAccountAction={handleAvatarMenu}
+                onRegister={() => navigate('/registration', { state: { from: location.pathname } })}
+                onLogin={() => navigate('/login', { state: { from: location.pathname } })}
+            />
+        </div>
     );
 };
 

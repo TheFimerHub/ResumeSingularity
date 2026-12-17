@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { COOPERATION_FORMAT, ENGAGEMENT, WEEKLY_LOAD, namesById } from '../../pages/catalogFormat.js';
 import { listCatalogCities } from '../../services/recruitmentApi.js';
 import { getAllSkills, getAllSpecialities } from '../../services/studentApi.js';
 import { emptyRequestForm, getRecruitmentFormErrors } from '../../utils/recruitmentForm.js';
-import { Button, Choice, Field, RadioFields, Stepper, Tag, TagSearch } from '../../../design-system/components.jsx';
+import { Button, Choice, Field, RadioFields, Stepper } from '../../../design-system/components.jsx';
+import { Toast } from '../../../design-system/toast.jsx';
 import '../../../design-system/tokens.css';
+import CatalogPicker from '../catalogPicker/CatalogPicker.jsx';
+import { useCatalog } from '../catalogPicker/useCatalog.js';
 import RequestSummary from './requests/RequestSummary.jsx';
 import { PAPERWORK_CHOICES } from './requests/requestUtils.js';
 import './requestWizard.css';
@@ -14,7 +17,7 @@ const STEPS = [
         label: 'Кого ищем',
         title: 'Кого вы ищете',
         description: 'Укажите, сколько студентов нужно, какие специальности и города подходят.',
-        fields: ['studentCount', 'cooperationFormat', 'specialityIds', 'cityIds', 'title'],
+        fields: ['studentCount', 'cooperationFormat', 'specialityIds', 'cityIds', 'companyName'],
     },
     {
         label: 'Задачи',
@@ -36,9 +39,6 @@ const STEPS = [
     },
 ];
 
-const INITIAL_OPTIONS = 5;
-const ANY_SPECIALITY = 'Любая специальность';
-
 function tomorrowAtTen() {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -52,120 +52,6 @@ function includesAll(ids, items) {
 }
 const loadSkills = () => getAllSkills({ throwOnError: true });
 
-function useCatalog(load) {
-    const [attempt, setAttempt] = useState(0);
-    const [catalog, setCatalog] = useState({ items: [], status: 'loading' });
-
-    useEffect(() => {
-        let cancelled = false;
-        load().then((items) => {
-            if (cancelled) return;
-            const options = new Map();
-            for (const item of items ?? []) {
-                const id = Number(item?.id);
-                const name = item?.name?.trim();
-                if (Number.isInteger(id) && id > 0 && name) options.set(id, { id, name });
-            }
-            setCatalog({ status: 'ready', items: [...options.values()] });
-        }).catch(() => {
-            if (!cancelled) setCatalog({ items: [], status: 'error' });
-        });
-        return () => { cancelled = true; };
-    }, [attempt, load]);
-
-    function retry() {
-        setCatalog({ items: [], status: 'loading' });
-        setAttempt((previous) => previous + 1);
-    }
-
-    return { ...catalog, retry };
-}
-
-function CatalogPicker({ id, label, required, placeholder, catalog, selected, error, onChange, anyLabel }) {
-    const [query, setQuery] = useState('');
-    const [limit, setLimit] = useState(INITIAL_OPTIONS);
-    const { items, status, retry } = catalog;
-    const searchInput = useRef(null);
-    const search = query.trim().toLocaleLowerCase('ru');
-    const results = items.filter(({ id: itemId, name }) =>
-        !selected.includes(itemId) && name.toLocaleLowerCase('ru').includes(search),
-    );
-    const allSelected = Boolean(anyLabel) && includesAll(selected, items);
-    const selectedItems = allSelected ? [] : items.filter(({ id: itemId }) => selected.includes(itemId));
-
-    function toggleAll() {
-        onChange(allSelected ? [] : items.map(({ id }) => id));
-        setQuery('');
-        setLimit(INITIAL_OPTIONS);
-    }
-
-    function toggle(itemId) {
-        const removing = selected.includes(itemId);
-        onChange(removing ? selected.filter((value) => value !== itemId) : [...selected, itemId]);
-        if (!removing) {
-            setQuery('');
-            setLimit(INITIAL_OPTIONS);
-        }
-        searchInput.current?.focus();
-    }
-
-    return (
-        <div className="requestWizard__field requestWizard__picker" tabIndex={-1}>
-            <label className="requestWizard__label" id={`${id}-label`} htmlFor={id}>
-                {label}{required && <span className="requestWizard__required" aria-hidden="true"> *</span>}
-            </label>
-            <TagSearch
-                ref={searchInput}
-                id={id}
-                value={query}
-                placeholder={placeholder}
-                disabled={status !== 'ready' || items.length === 0}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? `${id}-error` : undefined}
-                onChange={(event) => {
-                    setQuery(event.target.value);
-                    setLimit(INITIAL_OPTIONS);
-                }}
-                onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-                }}
-            >
-                {selectedItems.map((item) => (
-                    <Tag key={item.id} onRemove={() => toggle(item.id)}>{item.name}</Tag>
-                ))}
-            </TagSearch>
-            {error && <p className="requestWizard__error" id={`${id}-error`}>{error}</p>}
-            {status === 'loading' && <p className="requestWizard__hint" role="status">Загружаем варианты…</p>}
-            {status !== 'loading' && items.length === 0 && (
-                <div className="requestWizard__pickerMessage" role="status">
-                    <p className="requestWizard__hint">
-                        {status === 'error' ? 'Не удалось загрузить варианты.' : 'В справочнике пока нет вариантов.'}
-                    </p>
-                    <Button variant="ghost" onClick={retry}>Повторить</Button>
-                </div>
-            )}
-            {items.length > 0 && results.length === 0 && search && (
-                <p className="requestWizard__hint" role="status">Ничего не найдено. Попробуйте другой запрос.</p>
-            )}
-            {anyLabel && status === 'ready' && items.length > 0 && (
-                <Choice checked={allSelected} onChange={toggleAll}>{anyLabel}</Choice>
-            )}
-            {results.length > 0 && (
-                <div className="requestWizard__chips" role="group" aria-labelledby={`${id}-label`}>
-                    {results.slice(0, limit).map((item) => (
-                        <Tag key={item.id} onClick={() => toggle(item.id)}>{item.name}</Tag>
-                    ))}
-                </div>
-            )}
-            {limit < results.length && (
-                <Button variant="ghost" className="requestWizard__more" onClick={() => setLimit(limit + 15)}>
-                    Показать ещё
-                </Button>
-            )}
-        </div>
-    );
-}
-
 export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm, initialStep = 0, mode = 'create' }) {
     const editing = mode !== 'create';
     const editingPublished = mode === 'edit-request';
@@ -178,7 +64,8 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
     const [revealed, setRevealed] = useState([]);
     const [focusTarget, setFocusTarget] = useState(editing ? { id: `${baseId}-step` } : null);
     const [saving, setSaving] = useState(null);
-    const [submitError, setSubmitError] = useState('');
+    const [notification, setNotification] = useState(null);
+    const dismissToast = useCallback(() => setNotification(null), []);
     const savingRef = useRef(false);
     const specialities = useCatalog(getAllSpecialities);
     const cities = useCatalog(listCatalogCities);
@@ -197,7 +84,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
     if (!editingPublished && !Object.hasOwn(COOPERATION_FORMAT, form.cooperationFormat)) {
         errors.cooperationFormat = 'Выберите формат сотрудничества';
     }
-    if (titleRequired && !form.title.trim()) errors.title = 'Введите название заявки';
+    if (titleRequired && !form.companyName.trim()) errors.companyName = 'Введите название заявки';
     if (publicationMode === 'scheduled' && (!editingPublished || form.publishedFrom !== initialForm.publishedFrom)) {
         if (!form.publishedFrom || new Date(form.publishedFrom) <= new Date()) {
             errors.publishedFrom = 'Укажите дату и время в будущем';
@@ -212,7 +99,10 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
     useEffect(() => {
         if (!focusTarget) return;
         const element = document.getElementById(focusTarget.id);
-        const target = element?.disabled ? element.closest('.requestWizard__field') : element;
+        const target = element?.disabled
+            ? element.closest('.requestWizard__picker')?.querySelector('[data-catalog-retry]')
+                ?? element.closest('.requestWizard__panel')?.querySelector('.requestWizard__intro h2')
+            : element;
         if (!target) return;
         target.focus({ preventScroll: true });
         const { top, bottom } = target.getBoundingClientRect();
@@ -237,7 +127,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
             ...previous, [name]: value,
             ...(!editing && name === 'weeklyLoad' ? { engagement: value ? (value === 'H40_PLUS' ? 'FULL_TIME' : 'PART_TIME') : '' } : {}),
         }));
-        if (submitError) setSubmitError('');
+        if (notification) dismissToast();
     }
 
     function check(errorMap, fields) {
@@ -255,15 +145,14 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
 
         savingRef.current = true;
         setSaving(mode);
-        setSubmitError('');
+        dismissToast();
         try {
-            await onSave({
-                ...effectiveForm,
-                title: form.title.trim() || suggestedTitle,
-            }, mode);
+            await onSave(effectiveForm, mode);
         } catch (error) {
-            setSubmitError(error?.message || (draft ? 'Не удалось сохранить черновик' : editingPublished ? 'Не удалось сохранить заявку' : 'Не удалось опубликовать заявку'));
-            setFocusTarget({ id: fieldId('submit-error') });
+            setNotification({
+                message: error?.message || (draft ? 'Не удалось сохранить черновик' : editingPublished ? 'Не удалось сохранить заявку' : 'Не удалось опубликовать заявку'),
+                tone: 'error',
+            });
         } finally {
             savingRef.current = false;
             setSaving(null);
@@ -307,23 +196,25 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
         );
     }
 
+    const updateLabel = saving === 'update' ? 'Сохраняем изменения…' : 'Сохранить изменения';
     const primaryLabel = !isFinal ? 'Продолжить'
-        : saving === 'update' ? 'Сохраняем изменения…'
+        : editingPublished ? updateLabel
         : saving === 'publish' ? 'Отправляем заявку…'
-        : editingPublished ? 'Сохранить изменения'
         : publicationMode === 'scheduled' ? 'Запланировать'
         : mode === 'edit-draft' ? 'Сохранить и опубликовать' : 'Опубликовать';
 
-    function picker(name, label, placeholder, required = false) {
+    function picker(name, label, placeholder, { help, anyLabel } = {}) {
         return (
             <CatalogPicker
+                className="requestWizard__picker"
                 id={fieldId(name)}
                 label={label}
-                required={required}
+                required={Boolean(anyLabel)}
                 placeholder={placeholder}
+                help={help}
                 catalog={catalogues[name]}
                 selected={form[name]}
-                anyLabel={name === 'specialityIds' ? ANY_SPECIALITY : name === 'cityIds' ? 'Любой город' : undefined}
+                anyLabel={anyLabel}
                 error={errorFor(name)}
                 onChange={(value) => setField(name, value)}
             />
@@ -347,10 +238,16 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                 {field('cooperationFormat', 'Формат сотрудничества', { options: COOPERATION_FORMAT, required: !editingPublished })}
                             </div>
                             <div className="requestWizard__row requestWizard__row--catalogues">
-                                {picker('specialityIds', 'Специальности', 'Поиск специальности', true)}
-                                {picker('cityIds', 'Города', 'Поиск города', true)}
+                                {picker('specialityIds', 'Специальности', 'Найти специальность в списке', {
+                                    help: 'Выберите один или несколько вариантов из справочника.',
+                                    anyLabel: 'Подходит любая специальность',
+                                })}
+                                {picker('cityIds', 'Города', 'Найти город в списке', {
+                                    help: 'Выберите один или несколько вариантов из справочника.',
+                                    anyLabel: 'Подходит любой город',
+                                })}
                             </div>
-                            {field('title', 'Название заявки', {
+                            {field('companyName', 'Название заявки', {
                                 required: titleRequired,
                                 maxLength: 255,
                                 placeholder: suggestedTitle || 'Например, Стажёр в продуктовую команду',
@@ -461,11 +358,6 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                     )}
                 </fieldset>
 
-                {submitError && (
-                    <p className="requestWizard__submitError" id={fieldId('submit-error')} tabIndex={-1} role="alert">
-                        {submitError}
-                    </p>
-                )}
                 <div className="requestWizard__footer">
                     <Stepper
                         current={step}
@@ -476,6 +368,11 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                     />
                     <div className="requestWizard__footerBar">
                         <div className="requestWizard__footerActions">
+                            {editingPublished && !isFinal && (
+                                <Button variant="outline" onClick={() => void save('update')} disabled={Boolean(saving)} busy={saving === 'update'}>
+                                    {updateLabel}
+                                </Button>
+                            )}
                             {!editingPublished && (
                                 <Button variant="outline" onClick={() => void save('draft')} disabled={Boolean(saving)} busy={saving === 'draft'}>
                                     {saving === 'draft' ? 'Сохраняем черновик…' : 'Сохранить черновик'}
@@ -489,13 +386,14 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                     Назад
                                 </Button>
                             )}
-                            <Button type="submit" disabled={Boolean(saving)} busy={saving === 'publish' || saving === 'update'}>
+                            <Button type="submit" disabled={Boolean(saving)} busy={isFinal && (saving === 'publish' || saving === 'update')}>
                                 {primaryLabel}
                             </Button>
                         </div>
                     </div>
                 </div>
             </form>
+            <Toast notification={notification} onDismiss={dismissToast} />
         </div>
     );
 }

@@ -1,6 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType, useParams, Navigate } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import CareerCenter from './pages/CareerCenter.jsx';
 import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
 import SessionProvider from './components/auth/SessionProvider.jsx';
 import SessionFeedback from './components/auth/SessionFeedback.jsx';
@@ -15,6 +14,7 @@ import StatusError from './pages/StatusError.jsx';
 import ResumeCreator from './pages/ResumeCreator.jsx';
 import ProjectsPage from './pages/ProjectsPage.jsx';
 import ProjectPage from './pages/ProjectPage.jsx';
+import { isProjectsDemo } from './pages/demoProjects.js';
 import RecruitmentRequestsPage from './pages/RecruitmentRequestsPage.jsx';
 import CreateRecruitmentRequestPage from './pages/CreateRecruitmentRequestPage.jsx';
 import RecruitmentRequestPage from './pages/RecruitmentRequestPage.jsx';
@@ -34,22 +34,17 @@ const ProfileIdRedirect = () => {
 };
 
 /**
- * `/` — единый новый лендинг: для гостя и для авторизованного рекрутера
- * (с рабочим header приложения), центр карьеры для студента.
- * `/#projects` — старая ссылка: корректный редирект на новый каталог.
+ * Гость видит лендинг, работодатель — заявки, студент — своё резюме.
+ * Старая ссылка `/#projects` открывает каталог после входа.
  */
-const CareerOrLegacyHome = () => {
+const RoleHome = () => {
   const { hash } = useLocation();
   const { status, role } = useSession();
-  if (hash === '#projects') {
-    return <Navigate to="/projects" replace />;
-  }
   if (status === 'checking') return <SessionFeedback />;
   if (status === 'authenticated') {
-    if (role === 'STUDENT') {
-      return <CareerCenter />;
-    }
-    return <EmbeddedLanding variant="recruiter" />;
+    if (hash === '#projects') return <Navigate to="/projects" replace />;
+    if (role === 'STUDENT') return <Navigate to="/profile" replace />;
+    if (role === 'RECRUITER') return <Navigate to="/recruitment-requests" replace />;
   }
   return <EmbeddedLanding />;
 };
@@ -69,6 +64,7 @@ const ScrollToTop = () => {
 
 const AppRoutes = () => {
   const location = useLocation();
+  const projectsDemo = isProjectsDemo(location.search);
   const [isRouteLoading, setIsRouteLoading] = useState(false);
   const isFirstRender = useRef(true);
 
@@ -93,16 +89,17 @@ const AppRoutes = () => {
         <AnalyticsPageViews />
         <ScrollToTop />
         <Routes>
-          <Route path='/' element={<CareerOrLegacyHome />} />
+          <Route path='/' element={<RoleHome />} />
+          <Route path='/landing' element={<EmbeddedLanding />} />
           <Route path='/login' element={<Auth />} />
           <Route path='/registration' element={<Auth />} />
           <Route path='/forgot-password' element={<Auth />} />
-          <Route path='/projects' element={
+          <Route path='/projects' element={projectsDemo ? <ProjectsPage demo /> :
             <ProtectedRoute>
               <ProjectsPage />
             </ProtectedRoute>
           } />
-          <Route path='/projects/:id' element={
+          <Route path='/projects/:id' element={projectsDemo ? <ProjectPage demo /> :
             <ProtectedRoute>
               <ProjectPage />
             </ProtectedRoute>

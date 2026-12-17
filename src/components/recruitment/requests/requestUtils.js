@@ -5,6 +5,55 @@ import {
     labelOf,
     namesById,
 } from '../../../pages/catalogFormat.js';
+import {
+    formatRejectionMessage, hasRegistrationBasics, pathForStudentStage, resolveStudentStage, STUDENT_STAGE,
+} from '../../../utils/studentOnboarding.js';
+
+export function responseResumePrompt(account, student, { readiness, hasLocalDraft, cardMissing } = {}) {
+    const status = String(account?.accountStatus ?? '').toUpperCase();
+    if (status === 'APPROVED') return null;
+    if (account?.emailVerified === false) {
+        return {
+            description: 'Подтвердите почту, чтобы заполнить резюме и отправить его на проверку.',
+            action: 'Подтвердить почту',
+            to: pathForStudentStage(STUDENT_STAGE.CONFIRM_EMAIL),
+        };
+    }
+
+    const resumePath = pathForStudentStage(STUDENT_STAGE.QUESTIONNAIRE);
+    if (status === 'REJECTED' || status === 'IN_REVISION') {
+        const reason = formatRejectionMessage(account);
+        return {
+            description: reason
+                ? `Резюме нужно доработать. Причина: ${reason}`
+                : 'Доработайте резюме и отправьте его на повторную проверку.',
+            action: 'Продолжить резюме',
+            to: resumePath,
+        };
+    }
+    if (status === 'PENDING_APPROVAL'
+        && resolveStudentStage(account, student, readiness) === STUDENT_STAGE.PENDING_REVIEW) {
+        return {
+            description: 'Резюме на проверке. После одобрения вы сможете откликаться на заявки.',
+            action: 'Посмотреть резюме',
+            to: pathForStudentStage(STUDENT_STAGE.PENDING_REVIEW),
+        };
+    }
+    if (status !== 'REGISTRATION' && status !== 'PENDING_APPROVAL' && !cardMissing) return null;
+
+    const started = hasLocalDraft || hasRegistrationBasics(student)
+        || [student?.bio, student?.imagePath, student?.hhLink, student?.specialityId]
+            .some((value) => String(value ?? '').trim())
+        || Boolean(student?.skills?.length);
+
+    return {
+        description: started
+            ? 'Закончите резюме и отправьте его на проверку. После одобрения вы сможете откликнуться.'
+            : 'Создайте резюме и отправьте его на проверку. После одобрения вы сможете откликнуться.',
+        action: started ? 'Продолжить резюме' : 'Создать резюме',
+        to: resumePath,
+    };
+}
 
 export const PAPERWORK_CHOICES = { SELF_EMPLOYED: 'Самозанятость / ИП', LABOR_CODE: 'Трудовой договор', OTHER: 'Другое' };
 
@@ -43,12 +92,11 @@ export const requestKind = (request) => (
 );
 
 export function requestTitle(request, specialities = []) {
-    if (request?.title?.trim()) return request.title.trim();
+    const title = String(request?.companyName ?? '').trim();
+    if (title) return title;
+
     const specialityNames = namesById(request?.specialityIds, specialities);
     if (specialityNames !== '—') return specialityNames;
-
-    const company = String(request?.companyName || '').trim();
-    if (company) return company;
 
     return 'Заявка на подбор';
 }

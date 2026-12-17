@@ -1,7 +1,24 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Field } from './components.jsx';
+import { Button, Card, CheckboxMark, Field, TagSearch } from './components.jsx';
 import { Icon } from './icons/index.jsx';
 import './list-patterns.css';
+
+export function ListCard({ closed = false, className = '', children, ...props }) {
+  return <Card className={`ds-list-card ${className}`} data-closed={closed || undefined} {...props}>{children}</Card>;
+}
+
+export function DirectorySearch({ className = '', label, placeholder, value, onChange, onSearch }) {
+  return (
+    <form className={`ds-directory-search ${className}`} role="search" onSubmit={event => {
+      event.preventDefault();
+      onSearch(value.trim());
+    }}>
+      <TagSearch aria-label={label} placeholder={placeholder} value={value}
+        onChange={event => onChange(event.target.value)} enterKeyHint="search" />
+      <Button type="submit">Найти</Button>
+    </form>
+  );
+}
 
 export function CountBadge({ children }) {
   return <span className="ds-count-badge">{children}</span>;
@@ -44,7 +61,8 @@ export function ListFilters({ options, value, onChange, label }) {
   return (
     <div className="ds-list-filters" role="group" aria-label={label}>
       {options.map(({ id, label }) => (
-        <Button key={id} variant="ghost" aria-pressed={id === value} onClick={() => onChange(id)}>
+        <Button key={id} variant="ghost" aria-pressed={id === value}
+          data-filter-active={id === value && id !== options[0]?.id || undefined} onClick={() => onChange(id)}>
           {label}
         </Button>
       ))}
@@ -55,7 +73,31 @@ export function ListFilters({ options, value, onChange, label }) {
 export function ListSort({ label = 'Сортировка', options, value, onChange, icon }) {
   return (
     <Field label={label} hideLabel variant="toolbar" prefix={icon} options={options.map(({ id, label }) => [id, label])}
-      value={value} onChange={(event) => onChange(event.target.value)} />
+      value={value} data-filter-active={value !== options[0]?.id || undefined}
+      onChange={(event) => onChange(event.target.value)} />
+  );
+}
+
+export function ViewSwitcher({ label, options, value, onChange }) {
+  return (
+    <div className="ds-view-switcher" role="group" aria-label={label}>
+      {options.map(({ id, label: optionLabel, icon }) => (
+        <button key={id} type="button" aria-label={optionLabel} title={optionLabel}
+          aria-pressed={id === value} onClick={() => onChange(id)}>
+          <Icon name={icon} size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function FilterChoice({ children, ...props }) {
+  return (
+    <label className="ds-filter-choice">
+      <input type="checkbox" {...props} />
+      <span>{children}</span>
+      <CheckboxMark />
+    </label>
   );
 }
 

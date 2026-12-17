@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
-import { requestStatusMeta, responseStatusMeta } from '../components/recruitment/requests/requestUtils.js';
-import { Button, Card, Status } from '../../design-system/components.jsx';
+import { requestStatusMeta, responseResumePrompt, responseStatusMeta } from '../components/recruitment/requests/requestUtils.js';
+import { BackNavigation, Button, Card, MessageDialog, Status } from '../../design-system/components.jsx';
 import { EmptyState } from '../../design-system/list-patterns.jsx';
+import { Toast } from '../../design-system/toast.jsx';
 import { Icon } from '../../design-system/icons/index.jsx';
 import RequestSummary from '../components/recruitment/requests/RequestSummary.jsx';
 import ResponsesList from '../components/recruitment/requests/ResponsesList.jsx';
 import RecruitmentRequestWizard from '../components/recruitment/RecruitmentRequestWizard.jsx';
-import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
 import { useSession } from '../components/auth/sessionContext.js';
 import { getRecruiterMe, getStudentMe } from '../services/getApi.js';
+import { getCommunicationReadiness } from '../services/accountApi.js';
+import { fetchAuthMe } from '../services/authApi.js';
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import {
     acceptRecruitmentResponse,
@@ -35,6 +37,8 @@ import {
 } from './catalogFormat.js';
 import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
 import { resolveOwnResponse } from '../utils/release109Logic.js';
+import { recordRequestActivity } from '../utils/requestActivity.js';
+import { loadExperienceDraft, loadProfileDraft, loadResumeCreatorStep } from './resumeCreatorStepStorage.js';
 import '../components/recruitment/requests/requestsList.css';
 import './recruitmentRequestDetail.css';
 import './requestsPage.css';
@@ -49,11 +53,14 @@ const RecruitmentRequestPage = () => {
     const { id } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const editMode = searchParams.get('edit');
-    const { role } = useSession();
+    const { role, me } = useSession();
     const isRecruiter = role === 'RECRUITER';
     const isStudent = role === 'STUDENT';
-    const [cardId, setCardId] = useState(null);
+    const [card, setCard] = useState(null);
+    const cardId = card?.id == null || card.id === '' ? null : String(card.id);
     const [cardReady, setCardReady] = useState(false);
+    const [cardMissing, setCardMissing] = useState(false);
+    const [cardAttempt, setCardAttempt] = useState(0);
     const [request, setRequest] = useState(null);
     const [responses, setResponses] = useState([]);
     const [responsesLoaded, setResponsesLoaded] = useState(false);
@@ -62,10 +69,14 @@ const RecruitmentRequestPage = () => {
     const [skills, setSkills] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [requestMissing, setRequestMissing] = useState(false);
     const [responsesError, setResponsesError] = useState('');
-    const [notice, setNotice] = useState('');
+    const [notification, setNotification] = useState(null);
+    const dismissToast = useCallback(() => setNotification(null), []);
     const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState(null);
+    const [responseDialog, setResponseDialog] = useState(null);
+    const responseTrigger = useRef(null);
     const generation = useRef(0);
 
     const load = useCallback(async () => {
@@ -73,6 +84,7 @@ const RecruitmentRequestPage = () => {
         generation.current = token;
         setLoading(true);
         setError('');
+        setRequestMissing(false);
         setResponsesError('');
         setResponsesLoaded(false);
 
@@ -92,6 +104,7 @@ const RecruitmentRequestPage = () => {
             setResponses([]);
             setResponsesLoaded(false);
             setError(requestResult.reason?.message || 'Заявка не найдена');
+            setRequestMissing(requestResult.reason?.status === 404);
             setLoading(false);
             logDebug109(() => ({
                 scenario: 'requestPage.open',
@@ -134,6 +147,7 @@ const RecruitmentRequestPage = () => {
     }, [id]);
 
     useEffect(() => {
+        setResponseDialog(null);
         load();
         return () => {
             generation.current += 1;
@@ -142,18 +156,19 @@ const RecruitmentRequestPage = () => {
 
     useEffect(() => {
         if (!isRecruiter && !isStudent) {
-            setCardId(null);
+            setCard(null);
             setCardReady(true);
             return undefined;
         }
         let cancelled = false;
         setCardReady(false);
+        setCardMissing(false);
         const loadCard = isRecruiter ? getRecruiterMe() : getStudentMe();
         loadCard
             .then((card) => {
                 if (cancelled) return;
                 const next = card?.id;
-                setCardId(next == null || next === '' ? null : String(next));
+                setCard(card);
                 setCardReady(true);
                 logDebug109(() => ({
                     scenario: isRecruiter ? 'recruiterMe.load' : 'studentMe.load',
@@ -165,7 +180,8 @@ const RecruitmentRequestPage = () => {
             })
             .catch((err) => {
                 if (cancelled) return;
-                setCardId(null);
+                setCard(null);
+                setCardMissing(err?.status === 404);
                 setCardReady(true);
                 logDebug109(() => ({
                     scenario: isRecruiter ? 'recruiterMe.load' : 'studentMe.load',
@@ -178,7 +194,7 @@ const RecruitmentRequestPage = () => {
         return () => {
             cancelled = true;
         };
-    }, [isRecruiter, isStudent]);
+    }, [cardAttempt, isRecruiter, isStudent, me?.id]);
 
     // Неизвестный владелец или неизвестная карточка не дают права управления.
     const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
@@ -197,7 +213,7 @@ const RecruitmentRequestPage = () => {
         cardId: isStudent ? cardId : null,
     });
     const ownResponse = ownResponseState.response;
-    const ownResponseKnown = ownResponseState.state !== 'unknown';
+    const activeResponseDialog = isStudent && responseDialog?.requestId === id ? responseDialog : null;
 
     useEffect(() => {
         if (!cardReady || !request) return;
@@ -249,7 +265,7 @@ const RecruitmentRequestPage = () => {
 
     function openEditor(value = '1') {
         if (!canEdit || saving || loading) return;
-        setNotice('');
+        dismissToast();
         setEditorMode(value);
     }
 
@@ -261,12 +277,13 @@ const RecruitmentRequestPage = () => {
         try {
             const payload = draft && !publishing ? draftPayloadFromForm(form) : payloadFromForm(form);
             await updateRecruitmentRequest(id, payload);
+            recordRequestActivity(me?.id, id);
             if (publishing) await publishRecruitmentDraft(id);
             if (generation.current !== token) return;
             setEditorMode(null, { replace: true });
             await load();
             if (generation.current === token + 1) {
-                setNotice(publishing ? 'Заявка опубликована' : draft ? 'Черновик сохранён' : 'Заявка сохранена');
+                setNotification({ message: publishing ? 'Заявка опубликована' : draft ? 'Черновик сохранён' : 'Заявка сохранена' });
             }
             if (publishing) logDebug109(() => ({
                 scenario: 'request.manage',
@@ -295,11 +312,11 @@ const RecruitmentRequestPage = () => {
 
     async function handleClose() {
         setSaving(true);
-        setNotice('');
-        setError('');
+        dismissToast();
         try {
             await closeRecruitmentRequest(id);
-            setNotice('Заявка закрыта. Уже принятые отклики остаются.');
+            recordRequestActivity(me?.id, id);
+            setNotification({ message: 'Заявка закрыта. Уже принятые отклики остаются.' });
             await load();
             logDebug109(() => ({
                 scenario: 'request.manage',
@@ -308,7 +325,7 @@ const RecruitmentRequestPage = () => {
                 ids: { requestId: id },
             }));
         } catch (err) {
-            setError(err.message || 'Не удалось закрыть заявку');
+            setNotification({ message: err.message || 'Не удалось закрыть заявку', tone: 'error' });
             logDebug109(() => ({
                 scenario: 'request.manage',
                 stage: 'request.close.result',
@@ -321,22 +338,63 @@ const RecruitmentRequestPage = () => {
         }
     }
 
-    async function handleRespond() {
-        if (!isStudent || !ownResponseKnown || ownResponse || !cardId || !open) return;
+    function showResponseDialog(description, options = {}) {
+        setResponseDialog({ requestId: id, description, ...options });
+    }
+
+    async function getResumePrompt(account) {
+        const readiness = account?.accountStatus === 'PENDING_APPROVAL' && cardId
+            ? await getCommunicationReadiness({ skipAuthRedirect: true }).catch(() => null)
+            : null;
+        return responseResumePrompt(account, card, {
+            readiness,
+            cardMissing,
+            hasLocalDraft: Boolean(loadResumeCreatorStep(cardId) || loadProfileDraft(cardId) || loadExperienceDraft(cardId)),
+        });
+    }
+
+    async function handleRespond(event) {
+        if (!isStudent || ownResponse || saving || loading || !cardReady) return;
+        responseTrigger.current = event.currentTarget;
+        if (!open) {
+            showResponseDialog(request?.status === 'CLOSED'
+                ? 'Заявка закрыта. Работодатель больше не принимает отклики.'
+                : 'Сейчас заявка недоступна для отклика.');
+            return;
+        }
+
+        const token = generation.current;
         setSaving(true);
-        setNotice('');
-        setError('');
-        logDebug109(() => ({
-            scenario: 'response.submit',
-            stage: 'requestPage.response.submit',
-            endpoint: 'recruitment-requests/{id}/responses',
-            ok: true,
-            ids: { requestId: id, cardId },
-            flags: { loading: true, ownResponseBefore: Boolean(ownResponse) },
-        }));
+        dismissToast();
         try {
+            const account = me?.accountStatus === 'APPROVED' && me.emailVerified !== false
+                ? me
+                : await fetchAuthMe({ reload: true }).catch(() => me);
+            const resume = await getResumePrompt(account);
+            if (generation.current !== token) return;
+            if (resume) {
+                showResponseDialog(resume.description, resume);
+                return;
+            }
+            if (!cardId || ownResponseState.state === 'unknown') {
+                showResponseDialog(!cardId
+                    ? 'Не удалось загрузить карточку студента. Попробуйте ещё раз.'
+                    : 'Не удалось проверить, отправляли ли вы отклик. Попробуйте ещё раз.',
+                { retry: true });
+                return;
+            }
+
+            logDebug109(() => ({
+                scenario: 'response.submit',
+                stage: 'requestPage.response.submit',
+                endpoint: 'recruitment-requests/{id}/responses',
+                ok: true,
+                ids: { requestId: id, cardId },
+                flags: { loading: true, ownResponseBefore: false },
+            }));
             await respondToRecruitment(id);
-            setNotice('Отклик отправлен');
+            if (generation.current !== token) return;
+            setNotification({ message: 'Отклик отправлен' });
             await load();
             logDebug109(() => ({
                 scenario: 'response.submit',
@@ -346,31 +404,39 @@ const RecruitmentRequestPage = () => {
                 flags: { loading: false },
             }));
         } catch (err) {
-            if (err?.status === 409) {
-                setNotice('Отклик на эту заявку уже есть — статус обновлён');
-                await load();
-            } else {
-                setError(err.message || 'Не удалось откликнуться');
-            }
+            if (generation.current !== token) return;
+            const resume = err?.status === 403
+                ? await getResumePrompt(await fetchAuthMe({ reload: true }).catch(() => me))
+                : null;
+            if (generation.current !== token) return;
+            const fallback = err?.status === 404
+                ? 'Заявка больше не доступна для отклика.'
+                : 'Не удалось отправить отклик. Попробуйте ещё раз.';
+            showResponseDialog(resume?.description || err?.responseBody?.message || fallback, resume ?? {});
+            if (err?.status === 409) await load();
             logDebug109(() => ({
                 scenario: 'response.submit',
                 stage: 'requestPage.response.result',
                 ok: false,
                 errorType: errorTypeOf(err),
-                note: err?.status === 409 ? 'duplicate response' : undefined,
                 ids: { requestId: id },
                 flags: { loading: false },
             }));
         } finally {
             setSaving(false);
         }
+    }
+
+    function retryResponseCheck() {
+        setResponseDialog(null);
+        if (!cardId) setCardAttempt((attempt) => attempt + 1);
+        void load();
     }
 
     async function handleDecision(response, accept) {
         if (busyId != null || !canManage || !open || response?.status !== 'PENDING' || (accept && !hasPlaces)) return;
         setBusyId(response.id);
-        setNotice('');
-        setError('');
+        dismissToast();
         logDebug109(() => ({
             scenario: 'response.decision',
             stage: accept ? 'response.accept.request' : 'response.reject.request',
@@ -384,7 +450,8 @@ const RecruitmentRequestPage = () => {
             } else {
                 await rejectRecruitmentResponse(id, response.id);
             }
-            setNotice(accept ? 'Отклик принят' : 'Отклик отклонён');
+            recordRequestActivity(me?.id, id);
+            setNotification({ message: accept ? 'Отклик принят' : 'Отклик отклонён' });
             await load();
             logDebug109(() => ({
                 scenario: 'response.decision',
@@ -394,7 +461,7 @@ const RecruitmentRequestPage = () => {
                 flags: { loading: false },
             }));
         } catch (err) {
-            setError(err.message || 'Не удалось обновить отклик');
+            setNotification({ message: err.message || 'Не удалось обновить отклик', tone: 'error' });
             logDebug109(() => ({
                 scenario: 'response.decision',
                 stage: accept ? 'response.accept.result' : 'response.reject.result',
@@ -411,12 +478,9 @@ const RecruitmentRequestPage = () => {
     if (canEdit && !loading && String(request?.id) === id && (editMode === '1' || editMode === 'publish')) {
         return (
             <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
-                <Header designSystem />
+                <Header />
                 <main className="requestsPage__main requestWizardPage">
-                    <button type="button" className="requestsPage__back requestWizardPage__backButton"
-                        onClick={cancelEditing} disabled={saving}>
-                        <BackArrowIcon />К заявке
-                    </button>
+                    <BackNavigation onClick={cancelEditing} disabled={saving}>К заявке</BackNavigation>
                     <h1 className="requestWizardPage__title">{draft ? 'Редактировать черновик' : 'Редактировать заявку'}</h1>
                     <RecruitmentRequestWizard key={id} mode={draft ? 'edit-draft' : 'edit-request'}
                         initialForm={formFromRequest(request)} initialStep={editMode === 'publish' && draft ? 3 : 0} onSave={saveEdits} onCancel={cancelEditing} />
@@ -440,7 +504,7 @@ const RecruitmentRequestPage = () => {
 
     const actions = canEdit && (
         <div className="requestDetail__actions">
-            <Button variant="ghost" disabled={saving || loading} onClick={() => openEditor()}>
+            <Button variant={draft ? 'secondary' : 'primary'} disabled={saving || loading} onClick={() => openEditor()}>
                 <Icon name="edit" source="product" size={16} />Редактировать
             </Button>
             {draft && <Button disabled={saving || loading} onClick={() => openEditor('publish')}>Опубликовать</Button>}
@@ -450,19 +514,24 @@ const RecruitmentRequestPage = () => {
 
     return (
         <div className="requestsList requestDetail ds" data-role={isRecruiter ? 'employer' : 'student'}>
-            <Header designSystem />
+            <Header />
             <main className="requestDetail__main">
-                <Button as={Link} to="/recruitment-requests" className="requestDetail__back" variant="ghost">
-                    <BackArrowIcon />К заявкам
-                </Button>
+                <BackNavigation as={Link} to="/recruitment-requests">{isStudent ? 'К предложениям' : 'К заявкам'}</BackNavigation>
 
-                {error && (
+                {error && isStudent && requestMissing ? (
+                    <Card className="requestDetail__feedback">
+                        <h2>Заявка недоступна</h2>
+                        <Button variant="outline" aria-haspopup="dialog" onClick={(event) => {
+                            responseTrigger.current = event.currentTarget;
+                            showResponseDialog('Заявка больше не доступна для просмотра и отклика.');
+                        }}>Почему нельзя откликнуться</Button>
+                    </Card>
+                ) : error && (
                     <Card className="requestDetail__feedback">
                         <p className="requestDetail__error" role="alert">{error}</p>
                         <Button variant="outline" onClick={load}>Повторить</Button>
                     </Card>
                 )}
-                {notice && <p className="requestDetail__notice" role="status">{notice}</p>}
                 {loading && <p className="requestsList__muted" role="status">Загрузка заявки…</p>}
 
                 {request && (
@@ -479,22 +548,15 @@ const RecruitmentRequestPage = () => {
                                 <h2>Мой отклик</h2>
                                 {!cardReady ? (
                                     <p className="requestsList__muted" role="status">Загрузка отклика…</p>
-                                ) : !responsesLoaded ? (
-                                    <div className="requestDetail__feedback">
-                                        <p className="requestDetail__error" role="alert">Не удалось проверить, отправлен ли отклик.</p>
-                                        <Button variant="outline" onClick={load}>Повторить</Button>
+                                ) : ownResponse ? (
+                                    <div className="requestDetail__responseStatus">
+                                        <Status tone={responseStatus?.tone}>{responseStatus?.label || 'Отклик отправлен'}</Status>
                                     </div>
-                                ) : !cardId ? (
-                                    <p className="requestsList__muted">Не удалось определить карточку студента. Обновите страницу.</p>
-                                ) : responseStatus ? (
-                                    <div className="requestDetail__responseStatus"><Status tone={responseStatus.tone}>{responseStatus.label}</Status></div>
                                 ) : (
                                     <div className="requestDetail__feedback">
-                                        <p className="requestsList__muted">
-                                            {open ? 'Откликнитесь, если заявка вам подходит.' : 'Заявка недоступна для отклика.'}
-                                        </p>
-                                        <Button busy={saving} disabled={!open || loading} onClick={handleRespond}>
-                                            {saving ? 'Отправка…' : 'Откликнуться'}
+                                        <Button busy={saving} disabled={loading} variant={open ? 'primary' : 'outline'}
+                                            onClick={handleRespond} aria-haspopup={!open ? 'dialog' : undefined}>
+                                            {saving ? 'Проверяем…' : open ? 'Откликнуться' : 'Почему нельзя откликнуться'}
                                         </Button>
                                     </div>
                                 )}
@@ -523,6 +585,16 @@ const RecruitmentRequestPage = () => {
                     </>
                 )}
             </main>
+            <MessageDialog open={Boolean(activeResponseDialog)} title="Отклик недоступен"
+                description={activeResponseDialog?.description} onDismiss={() => setResponseDialog(null)}
+                returnFocusRef={responseTrigger}>
+                {activeResponseDialog?.to ? (
+                    <Button as={Link} to={activeResponseDialog.to} onClick={() => setResponseDialog(null)}>
+                        {activeResponseDialog.action}
+                    </Button>
+                ) : activeResponseDialog?.retry && <Button onClick={retryResponseCheck}>Повторить</Button>}
+            </MessageDialog>
+            <Toast notification={notification} onDismiss={dismissToast} />
         </div>
     );
 };

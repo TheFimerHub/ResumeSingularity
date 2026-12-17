@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Button, Card, Status } from '../../../../design-system/components.jsx';
-import { CountBadge, ActionMenu } from '../../../../design-system/list-patterns.jsx';
+import { Button, Status } from '../../../../design-system/components.jsx';
+import { CountBadge, ActionMenu, ListCard } from '../../../../design-system/list-patterns.jsx';
 import { Icon } from '../../../../design-system/icons/index.jsx';
 import { LocationIcon, UsersIcon } from './icons.jsx';
 import {
     deadlineText,
     requestCity,
+    requestDisplayStatus,
     requestKind,
     requestStatusMeta,
     requestTitle,
@@ -28,6 +29,7 @@ const RequestCard = ({
     responsesState = 'loading',
     onOpenResponses,
     onClose,
+    onDelete,
     closing,
 }) => {
     const { id, status: requestStatus } = request;
@@ -39,7 +41,7 @@ const RequestCard = ({
     const hasResponses = responsesState === 'ok' && responsesCount > 0;
 
     return (
-        <Card className="requestsList__card">
+        <ListCard className="requestsList__card" closed={requestDisplayStatus(requestStatus) === 'CLOSED'}>
             <div className="requestsList__cardHead">
                 <span className="requestsList__muted">{requestKind(request)}</span>
                 <Status tone={status.tone} icon={status.icon}>{status.label}</Status>
@@ -82,12 +84,14 @@ const RequestCard = ({
                                     Закрыть заявку
                                 </button>
                             )}
-                            <button type="button" disabled title="Удаление пока не поддерживается API">Удалить навсегда</button>
+                            <button type="button" aria-haspopup="dialog" onClick={() => { closeMenu(); onDelete(request); }}>
+                                Удалить заявку
+                            </button>
                         </>
                     )}
                 </ActionMenu>
             </div>
-        </Card>
+        </ListCard>
     );
 };
 

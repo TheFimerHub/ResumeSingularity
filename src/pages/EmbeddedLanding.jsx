@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppHeader from '../components/header/Header.jsx';
+import { useSession } from '../components/auth/sessionContext.js';
 import './embeddedLanding.css';
 
 /**
@@ -11,10 +12,7 @@ import './embeddedLanding.css';
  * экраны приложения. CSS подключается только на время жизни страницы, чтобы
  * классы лендинга (`.button`, `.site-header` и т.п.) не влияли на внутренние экраны.
  *
- * Для авторизованного рекрутера используется тот же бандл (те же анимации и
- * эффекты), но публичный header лендинга скрывается, а сверху рендерится
- * обычный header приложения с навигацией «Центр работодателя», «Студенты»,
- * «Проекты», «Мои заявки» и меню аккаунта.
+ * После входа студент и работодатель сохраняют навигацию своего кабинета.
  */
 const LANDING_TITLE = 'Сингулярити Резюме — студент в вашу команду';
 const LANDING_STYLE = 'landing/assets/index-DhqXWrnF.css';
@@ -28,10 +26,11 @@ const AUTH_DESTINATIONS = {
 
 const assetUrl = (path) => `${import.meta.env.BASE_URL}${path}`;
 
-const EmbeddedLanding = ({ variant = 'guest' }) => {
+const EmbeddedLanding = () => {
   const hostRef = useRef(null);
   const navigate = useNavigate();
-  const isRecruiter = variant === 'recruiter';
+  const { status, role } = useSession();
+  const showAppHeader = status === 'authenticated' && (role === 'STUDENT' || role === 'RECRUITER');
 
   useEffect(() => {
     const host = hostRef.current;
@@ -123,8 +122,8 @@ const EmbeddedLanding = ({ variant = 'guest' }) => {
   }, [navigate]);
 
   return (
-    <div className={`embedded-landing${isRecruiter ? ' embedded-landing--recruiter' : ''}`}>
-      {isRecruiter ? <AppHeader /> : null}
+    <div className={`embedded-landing${showAppHeader ? ' embedded-landing--with-app-header' : ''}`}>
+      {showAppHeader && <AppHeader />}
       <div className="embedded-landing__host" ref={hostRef} />
     </div>
   );

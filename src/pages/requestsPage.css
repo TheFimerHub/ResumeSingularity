@@ -23,37 +23,13 @@
 .requestsPage__main {
     width: min(1200px, calc(100% - 64px));
     margin: 0 auto;
-    padding: 38px 0 70px;
-}
-
-.requestsPage__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--requests-muted);
-    font: inherit;
-    font-size: 16px;
-    line-height: 1.2;
-    letter-spacing: 0.32px;
-    text-decoration: none;
-}
-
-.requestsPage__back:hover {
-    color: #fff;
-}
-
-.requestsPage__back svg {
-    width: 15px;
-    height: 18px;
+    padding: var(--ds-space-xl) 0 70px;
 }
 
 @media (max-width: 700px) {
     .requestsPage__main {
         width: calc(100% - 36px);
-        padding-top: 26px;
+        padding-top: var(--ds-space-lg);
     }
 }
 

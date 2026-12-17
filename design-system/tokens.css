@@ -36,6 +36,8 @@
   --ds-surface-page: var(--ds-neutral-950);
   --ds-surface-panel: var(--ds-neutral-850);
   --ds-surface-control: var(--ds-neutral-900);
+  --ds-surface-card: linear-gradient(110deg, #202123, #252728);
+  --ds-surface-card-closed: linear-gradient(110deg, #18191a, #1d1e20);
   --ds-surface-raised: var(--ds-neutral-800);
   --ds-surface-filled: var(--ds-neutral-800);
   --ds-surface-disabled: var(--ds-neutral-900);

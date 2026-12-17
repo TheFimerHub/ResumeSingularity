@@ -15,7 +15,7 @@
 }
 .ds-resume-frame { container-type: inline-size; max-width: 1440px; margin-inline: auto; }
 .ds-resume-frame[data-mobile] { width: min(100%, 390px); }
-.ds-resume-frame .ds-product-header { border-bottom: 1px solid var(--ds-border-subtle); border-radius: 0; }
+.ds-resume-frame .ds-product-header { border-radius: 0; }
 
 .ds .ds-resume-main {
   width: min(1200px, calc(100% - 48px));

@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Button, Card, Choice, Container, DialogExample, Field, Panel, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
+import { BackNavigation, Button, Card, Choice, Container, DialogExample, Field, MessageDialog, Panel, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
 import { Toast } from './toast.jsx';
 import { ListPatternsDemo } from './list-patterns-demo.jsx';
+import { OfferCardDemo } from './offer-card-demo.jsx';
+import { InvitationPreview } from './invitation-preview.jsx';
 import { HeaderPatterns } from './header-pattern.jsx';
 import { StudentProfilePatterns } from './profile-patterns.jsx';
 import brandLogo from '../src/assets/logos/NewResumeLogo.svg';
@@ -12,7 +14,7 @@ import './showcase.css';
 
 const roles = { student: 'Студент', employer: 'Работодатель' };
 const groups = [
-  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['list-patterns', 'Вкладки и списки'], ['toasts', 'Уведомления'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
+  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['response-dialog', 'Диалог отклика'], ['invitation-preview', 'Приглашение'], ['toasts', 'Уведомления'], ['list-patterns', 'Вкладки и списки'], ['offer-cards', 'Предложения'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
 ];
 const formats = [['', 'Не выбрано'], ['internship', 'Стажировка'], ['practice', 'Летняя практика'], ['project', 'Проект на семестр']];
 const cities = [['', 'Выберите город'], ['cheboksary', 'Чебоксары'], ['kazan', 'Казань'], ['moscow', 'Москва']];
@@ -54,7 +56,8 @@ function ActionsDemo() {
       <div><Button onClick={() => setMessage('Основная кнопка нажата')}>Продолжить</Button><p>Основная</p></div>
       <div><Button variant="secondary" onClick={() => setMessage('Дополнительная кнопка нажата')}>Сохранить</Button><p>Дополнительная</p></div>
       <div><Button variant="outline" onClick={() => setMessage('Черновик сохранён')}>Сохранить черновик</Button><p>Контурная</p></div>
-      <div><Button variant="ghost" onClick={() => setMessage('Кнопка «Назад» нажата')}>Назад</Button><p>Текстовая</p></div>
+      <div><Button variant="ghost" onClick={() => setMessage('Действие отменено')}>Отмена</Button><p>Текстовая</p></div>
+      <div><BackNavigation onClick={() => setMessage('Возврат к списку заявок')}>К заявкам</BackNavigation><p>Возврат к списку</p></div>
     </>
   );
   const states = (
@@ -119,6 +122,7 @@ function ChoicesDemo() {
         <div className="ds-stack">
           <div className="ds-actions">
             <Choice defaultChecked>Стажировка</Choice>
+            <Choice>Практика</Choice>
             <Choice disabled>Недоступно</Choice>
           </div>
           <div className="ds-actions">
@@ -157,15 +161,46 @@ function ToastDemo() {
 
   return (
     <Panel title="Всплывающие уведомления" id="toasts">
+      <p>Появляются внизу экрана после действия. Ошибки заполнения показываются у полей.</p>
       <div className="ds-actions">
-        <Button variant="secondary" onClick={() => setNotification({ message: 'Заявка закрыта', tone: 'success' })}>
+        <Button variant="secondary" onClick={() => setNotification({ message: 'Заявка сохранена', tone: 'success' })}>
           Показать подтверждение
         </Button>
-        <Button variant="secondary" onClick={() => setNotification({ message: 'Не удалось закрыть заявку', tone: 'error' })}>
+        <Button variant="secondary" onClick={() => setNotification({ message: 'Не удалось сохранить заявку', tone: 'error' })}>
           Показать ошибку
         </Button>
       </div>
       <Toast notification={notification} onDismiss={dismiss} />
+    </Panel>
+  );
+}
+
+function ResponseDialogDemo() {
+  const [scenario, setScenario] = useState(null);
+  const continuing = scenario === 'draft';
+  const dismiss = () => setScenario(null);
+  return (
+    <Panel title="Отклик недоступен" id="response-dialog">
+      <div className="ds-actions">
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setScenario('new')}>Без резюме</Button>
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setScenario('draft')}>С черновиком резюме</Button>
+      </div>
+      <MessageDialog open={Boolean(scenario)} title="Отклик недоступен" onDismiss={dismiss}
+        description={continuing
+          ? 'Закончите резюме и отправьте его на проверку. После одобрения вы сможете откликнуться.'
+          : 'Создайте резюме и отправьте его на проверку. После одобрения вы сможете откликнуться.'}>
+        <Button onClick={dismiss}>{continuing ? 'Продолжить резюме' : 'Создать резюме'}</Button>
+      </MessageDialog>
+    </Panel>
+  );
+}
+
+function InvitationPreviewDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Panel title="Приглашение к сотрудничеству" id="invitation-preview">
+      <Button variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>Сотрудничать</Button>
+      <InvitationPreview open={open} recipient="Анна Волкова" project="Карьерный навигатор" onDismiss={() => setOpen(false)} />
     </Panel>
   );
 }
@@ -289,8 +324,11 @@ export default function App() {
           <FieldsDemo />
           <ChoicesDemo />
           <PatternsDemo />
-          <ListPatternsDemo />
+          <ResponseDialogDemo />
+          <InvitationPreviewDemo />
           <ToastDemo />
+          <ListPatternsDemo />
+          <OfferCardDemo />
           <HeaderPatterns />
           <StudentProfilePatterns />
           <IconsDemo />

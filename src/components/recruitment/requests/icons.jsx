@@ -72,12 +72,6 @@ export const ChatIcon = ({ size = 24 }) => (
     </svg>
 );
 
-export const BackArrowIcon = ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 16 19" {...base} strokeWidth="1.5">
-        <path d="M8 2 1.5 9.5 8 17M2 9.5h13" />
-    </svg>
-);
-
 export const CalendarIcon = ({ size = 14 }) => (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
         <path d="M3 2v2M13 2v2M2 5h12M3 3h10a1 1 0 0 1 1 1v9H2V4a1 1 0 0 1 1-1Z" stroke="white" strokeWidth="1.2" strokeLinecap="round" />

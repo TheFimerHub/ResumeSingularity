@@ -36,6 +36,20 @@
   outline-offset: -2px;
 }
 
+.ds-list-card {
+  --list-card-surface: var(--ds-surface-card);
+  background: var(--list-card-surface);
+}
+.ds-list-card[data-closed] { --list-card-surface: var(--ds-surface-card-closed); }
+.ds-list-card:has(:focus-visible) {
+  background: linear-gradient(rgb(255 255 255 / 4%), rgb(255 255 255 / 4%)), var(--list-card-surface);
+}
+@media (hover: hover) {
+  .ds-list-card:hover {
+    background: linear-gradient(rgb(255 255 255 / 4%), rgb(255 255 255 / 4%)), var(--list-card-surface);
+  }
+}
+
 .ds-count-badge {
   display: inline-grid;
   min-inline-size: 22px;
@@ -156,4 +170,134 @@
   max-inline-size: 48ch;
   margin: 0;
   color: var(--ds-text-secondary);
+}
+
+.ds-control[data-variant='toolbar'] select[data-filter-active],
+.ds-control[data-variant='toolbar'] select[data-filter-active]:hover {
+  background: var(--ds-accent-subtle);
+  color: var(--ds-accent-text);
+}
+
+.ds-list-filters .ds-button[data-filter-active][aria-pressed='true'] {
+  --button-bg: var(--ds-accent-subtle);
+  --button-hover: var(--ds-accent-subtle);
+  --button-pressed: var(--ds-accent-subtle);
+  color: var(--ds-accent-text);
+}
+
+.ds-directory-filter-title[data-active='true'] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: var(--ds-radius-field);
+  background: var(--ds-accent-subtle);
+  color: var(--ds-accent-text);
+}
+
+.ds-directory-filter-title[data-active='true'] > span { border-color: currentColor; }
+
+.ds-directory-search {
+  --directory-search-inset: 5px;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-sm);
+  padding: var(--directory-search-inset);
+  border-radius: calc(var(--ds-radius-button) + var(--directory-search-inset));
+  background: var(--ds-surface-control);
+}
+
+.ds-directory-search:has(input:focus-visible) { outline: 1px solid var(--ds-focus); }
+
+.ds-directory-search .ds-tag-search,
+.ds-directory-search .ds-tag-search:has(input:focus-visible),
+.ds-directory-search .ds-tag-search:not(:has(.ds-tag)):has(input:placeholder-shown) {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-height: 40px;
+  padding-block: 0;
+  border: 0;
+  border-radius: var(--ds-radius-button);
+  outline: 0;
+  background: transparent;
+}
+
+.ds-directory-search .ds-tag-search > input {
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+}
+
+.ds-directory-search .ds-tag-search > input[type="search"]:focus-visible { outline: none; }
+
+.ds-directory-search .ds-button {
+  flex: none;
+  min-height: 40px;
+  padding-inline: 22px;
+}
+
+@media (max-width: 420px) {
+  .ds-directory-search .ds-button { padding-inline: var(--ds-space-md); }
+}
+
+.ds-view-switcher {
+  display: inline-flex;
+  flex: none;
+  gap: var(--ds-space-xs);
+  padding: var(--ds-space-xs);
+  border-radius: var(--ds-radius-button);
+  background: var(--ds-surface-control);
+}
+
+.ds-view-switcher button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-field);
+  background: transparent;
+  color: var(--ds-text-placeholder);
+  cursor: pointer;
+}
+
+.ds-view-switcher button:hover { color: var(--ds-text-primary); }
+.ds-view-switcher button[aria-pressed='true'] {
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+}
+
+.ds-filter-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-sm);
+  min-height: 36px;
+  padding: 6px var(--ds-space-sm);
+  border-radius: var(--ds-radius-field);
+  color: var(--ds-text-secondary);
+  font: var(--ds-font-body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ds-filter-choice:hover {
+  background: var(--ds-surface-panel);
+  color: var(--ds-text-primary);
+}
+
+.ds-filter-choice:has(:checked) {
+  background: var(--ds-accent-subtle);
+  color: var(--ds-accent-text);
+}
+
+.ds-view-switcher button:focus-visible,
+.ds-filter-choice:has(:focus-visible) {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .ds-view-switcher button { width: 44px; height: 44px; }
+  .ds-filter-choice { min-height: 44px; }
 }

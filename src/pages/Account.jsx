@@ -167,7 +167,7 @@ const Account = () => {
 
     return (
         <div className="accountPage accountPage--profile">
-            <Header designSystem />
+            <Header />
             <main className="accountPage__inner">
                 <h1 className="accountPage__title">Аккаунт</h1>
                 <p className="accountPage__lead">

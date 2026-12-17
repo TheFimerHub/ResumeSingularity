@@ -7,7 +7,7 @@ import './header-pattern.css';
 const accounts = {
   student: {
     role: 'Студент', name: 'Михаил Степанов', avatar: 'profileStockIco',
-    pages: ['Центр карьеры', 'Предложения', 'Проекты', 'Моё резюме'],
+    pages: ['Моё резюме', 'Предложения', 'Проекты'],
     menu: ['Настройки аккаунта', 'Другие студенты', 'Нашли ошибку?', 'Выйти'],
   },
   employer: {
@@ -37,13 +37,16 @@ function AccountMenu({ account, onSelect }) {
         }
       }}>
       <summary aria-label={`Меню профиля · ${account.name}`}>
-        <span className="ds-account-label">{account.name}<small>{account.role}</small></span>
-        {account.avatarSrc ? <img src={account.avatarSrc} alt="" width="40" height="40" />
-          : <Icon name={account.avatar} source="product" size={40} />}
+        <span className="ds-account-label">
+          <span className="ds-account-name">{account.name}</span>
+          <small>{account.role}</small>
+        </span>
+        {account.avatarSrc ? <img src={account.avatarSrc} alt="" width="42" height="42" />
+          : <Icon name={account.avatar} source="product" size={42} />}
       </summary>
       <ul>
         {account.menu.map(({ id, label }) => (
-          <li key={id}><button type="button" onClick={() => { closeMenu(); onSelect(id); }}>{label}</button></li>
+          <li key={id} data-action={id}><button type="button" onClick={() => { closeMenu(); onSelect(id); }}>{label}</button></li>
         ))}
       </ul>
     </details>
@@ -82,10 +85,10 @@ export function ProductHeader({
             ))}
           </nav>
           <div className="ds-product-tools">
-            <button type="button" className="ds-product-messages" aria-label="Чаты"
+            {onMessages && <button type="button" className="ds-product-messages" aria-label="Чаты"
               aria-pressed={messagesActive} onClick={onMessages}>
               <Icon name="chatsIco" source="product" size={20} />
-            </button>
+            </button>}
             <AccountMenu account={account} onSelect={onAccountAction} />
           </div>
         </>
@@ -109,12 +112,13 @@ export function HeaderExample({ role, contrast = false, initialPage = '', showLa
     <section className="ds-header-example" aria-labelledby={showLabel ? titleId : undefined} data-role={account ? role : undefined}>
       {showLabel && <h4 id={titleId}>{account?.role ?? 'Гость'}</h4>}
       <ProductHeader
-        account={account && { ...account, menu: account.menu.map(label => ({ id: label, label })) }}
+        account={account && { ...account, menu: account.menu.map(label => ({ id: label === 'Выйти' ? 'logout' : label, label })) }}
         pages={account?.pages.map(label => ({ id: label, label, active: page === label }))}
         contrast={contrast} messagesActive={page === 'Сообщения'}
         onHome={() => setPage('')} onNavigate={(_, item) => setPage(item.id)}
         onMessages={() => setPage(page === 'Сообщения' ? '' : 'Сообщения')}
-        onAccountAction={setPage} onRegister={() => setPage('Регистрация')} onLogin={() => setPage('Войти')}
+        onAccountAction={id => setPage(id === 'logout' ? 'Выйти' : id)}
+        onRegister={() => setPage('Регистрация')} onLogin={() => setPage('Войти')}
       />
       {otherPage ? (
         <nav className="ds-product-crumbs" aria-label="Хлебные крошки">
