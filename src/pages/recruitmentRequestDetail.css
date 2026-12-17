@@ -3,12 +3,7 @@
     gap: var(--ds-space-lg);
     width: min(1080px, calc(100% - 48px));
     margin-inline: auto;
-    padding-block: var(--ds-space-xl) calc(var(--ds-space-2xl) + env(safe-area-inset-bottom));
-}
-
-.requestDetail__main > .requestDetail__back {
-    justify-self: start;
-    padding-inline: var(--ds-space-sm);
+    padding-block: var(--ds-space-lg) calc(var(--ds-space-2xl) + env(safe-area-inset-bottom));
 }
 
 .requestDetail__actions,
@@ -50,7 +45,6 @@
 }
 
 .requestDetail__main .requestDetail__error { color: var(--ds-error-text); }
-.requestDetail__notice { color: var(--ds-success-text); }
 
 @media (min-width: 966px) {
     .requestsList__responseTable[data-single-request] th:nth-child(2) { width: 155px; }

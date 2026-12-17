@@ -1,210 +1,230 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import Header from '../components/header/Header.jsx';
+import { Button, Card, Tag } from '../../design-system/components.jsx';
+import { InvitationPreview } from '../../design-system/invitation-preview.jsx';
+import backIcon from '../assets/project-catalog/detail-back.png';
+import studentsIcon from '../assets/project-catalog/students.png';
 import { getProject } from '../services/projectsApi.js';
 import { getImageUrl } from '../config/api.js';
 import { courseUiLabel } from '../components/resumeCreator/StepForm/StepForm.jsx';
-import { projectImageSrc, sortedImages } from './catalogFormat.js';
+import { projectCityLabel, projectImageSrc, projectSkillLabels, projectTagLabels, sortedImages, studentCountLabel } from './catalogFormat.js';
+import { demoProjects } from './demoProjects.js';
+import { ProjectCategory } from './projectPresentation.jsx';
+import Header from '../components/header/Header.jsx';
+import { useSession } from '../components/auth/sessionContext.js';
 import './catalog.css';
+import './projects.css';
+import './projectDetail.css';
 
-const hideBrokenImage = (event) => {
-    event.currentTarget.dataset.broken = 'true';
-};
+const personPhoto = (person) => person.photoUrl || person.imageUrl
+    || (person.imagePath ? getImageUrl(person.imagePath) : null);
 
-const labelOfItem = (item) => {
-    if (typeof item === 'string') return item;
-    return item?.name || item?.title || null;
-};
+function personProfilePath(person) {
+    const id = String(person.id ?? '').trim();
+    return id && id !== '0' && id !== 'NaN' ? `/profile/${encodeURIComponent(id)}` : null;
+}
 
-const chipList = (value) =>
-    (Array.isArray(value) ? value : [])
-        .map(labelOfItem)
-        .filter(Boolean);
+function CarouselArrow({ direction, label, disabled, onClick }) {
+    return (
+        <Button className="project-detail__arrow" variant="ghost" data-direction={direction}
+            aria-label={label} disabled={disabled} onClick={onClick}>
+            <span aria-hidden="true" />
+        </Button>
+    );
+}
 
-const personPhoto = (person) => {
-    if (!person) return null;
-    if (person.photoUrl) return String(person.photoUrl);
-    if (person.imageUrl) return String(person.imageUrl);
-    if (person.imagePath) return getImageUrl(person.imagePath);
-    return null;
-};
+function ProjectGallery({ images }) {
+    const [active, setActive] = useState(0);
+    const [broken, setBroken] = useState([]);
+    const available = images.filter((src) => !broken.includes(src));
+    const selected = Math.min(active, available.length - 1);
+    if (!available.length) return null;
 
-/** В ответе проекта у участника подтверждён только id — выдумывать studentId не нужно. */
-const personProfilePath = (person) => {
-    if (person?.id == null) return null;
-    const id = String(person.id).trim();
-    if (!id || id === '0' || id === 'NaN') return null;
-    return `/profile/${encodeURIComponent(id)}`;
-};
+    return (
+        <section className="project-detail__gallery" aria-label="Галерея проекта">
+            <img className="project-detail__image" key={available[selected]} src={available[selected]}
+                alt={`Изображение проекта ${selected + 1} из ${available.length}`}
+                onError={() => {
+                    setBroken((previous) => [...previous, available[selected]]);
+                    setActive(Math.min(selected, Math.max(0, available.length - 2)));
+                }} />
+            {available.length > 1 && (
+                <div className="project-detail__galleryBar">
+                    <div className="project-detail__thumbnails">
+                        {available.map((src, index) => (
+                            <button type="button" key={src} aria-label={`Показать изображение ${index + 1}`}
+                                aria-pressed={index === selected} onClick={() => setActive(index)}>
+                                <img src={src} alt="" loading="lazy" />
+                            </button>
+                        ))}
+                    </div>
+                    <span className="project-detail__counter" aria-live="polite">{selected + 1} из {available.length}</span>
+                    <div className="project-detail__galleryArrows">
+                        <CarouselArrow direction="prev" label="Предыдущее изображение" disabled={selected === 0}
+                            onClick={() => setActive(selected - 1)} />
+                        <CarouselArrow direction="next" label="Следующее изображение" disabled={selected === available.length - 1}
+                            onClick={() => setActive(selected + 1)} />
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}
 
-const personMeta = (person) => {
+function ParticipantCard({ person }) {
+    const [broken, setBroken] = useState(false);
+    const photo = personPhoto(person);
+    const name = [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Студент';
     const course = courseUiLabel(person.course);
-    const courseLabel = course === '★' ? '5 курс' : course ? `${course} курс` : '';
-    const education = person.education?.name
-        || person.institutionName
+    const education = person.education?.name || person.institutionName
         || (typeof person.education === 'string' ? person.education : '');
-    return [person.speciality, courseLabel, education].filter(Boolean).join(' · ') || '—';
-};
 
-const ProjectPage = () => {
+    return (
+        <Card className="project-detail__studentCard">
+            <div className="project-detail__portrait">
+                {photo && !broken
+                    ? <img className="project-detail__photo" src={photo} alt="" onError={() => setBroken(true)} />
+                    : <span className="project-detail__initial" aria-hidden="true">{name[0].toUpperCase()}</span>}
+                <div className="project-detail__portraitBadges">
+                    {person.specialityIcon && <img src={person.specialityIcon} alt="" width="38" height="38" />}
+                    {course && <span className="project-detail__course" aria-label={`${course === '★' ? '5' : course} курс`}>{course}</span>}
+                </div>
+            </div>
+            <div className="project-detail__studentText">
+                <h2>{name}</h2>
+                {person.speciality && <p>{person.speciality}</p>}
+                {education && <p>{education}</p>}
+            </div>
+        </Card>
+    );
+}
+
+function ProjectParticipants({ students, projectTitle, canInvite }) {
+    const [index, setIndex] = useState(0);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const person = students[index];
+    const profilePath = person && personProfilePath(person);
+    return (
+        <aside className="project-detail__team" aria-label="Участники проекта">
+            {!person ? <p>Состав пока не указан.</p> : (
+                <>
+                    <div className="project-detail__teamCount">
+                        <img src={studentsIcon} width="16" height="16" alt="" />
+                        {studentCountLabel(students.length)} в проекте
+                    </div>
+                    <div className="project-detail__deck">
+                        <CarouselArrow direction="prev" label="Предыдущий участник"
+                            disabled={index === 0} onClick={() => setIndex(index - 1)} />
+                        <div className="project-detail__stack" data-stacked={students.length > 1 || undefined} aria-live="polite">
+                            <ParticipantCard key={index} person={person} />
+                        </div>
+                        <CarouselArrow direction="next" label="Следующий участник"
+                            disabled={index === students.length - 1} onClick={() => setIndex(index + 1)} />
+                    </div>
+                    <div className="project-detail__participantActions">
+                        {profilePath ? (
+                            <Button as={Link} to={profilePath} className="project-detail__resume"
+                                variant={canInvite ? 'secondary' : 'primary'}>Открыть резюме</Button>
+                        ) : (
+                            <Button className="project-detail__resume" disabled title="Резюме недоступно">Открыть резюме</Button>
+                        )}
+                        {canInvite && (
+                            <Button className="project-detail__resume" aria-haspopup="dialog"
+                                onClick={() => setPreviewOpen(true)}>Сотрудничать</Button>
+                        )}
+                    </div>
+                    {canInvite && <InvitationPreview open={previewOpen} recipient={
+                        [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || 'Студент'
+                    } project={projectTitle} onDismiss={() => setPreviewOpen(false)} />}
+                </>
+            )}
+        </aside>
+    );
+}
+
+const ProjectPage = ({ demo = false }) => {
     const { id } = useParams();
+    const { role } = useSession();
     const [project, setProject] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [brokenAvatars, setBrokenAvatars] = useState(() => new Set());
     const generation = useRef(0);
 
     const load = useCallback(async () => {
-        const token = generation.current + 1;
-        generation.current = token;
+        const token = ++generation.current;
         setLoading(true);
+        setProject(null);
         setError('');
-        setBrokenAvatars(new Set());
         try {
-            const row = await getProject(id);
+            const row = demo ? demoProjects.find((item) => item.id === id) : await getProject(id);
+            if (!row) throw new Error('Проект не найден');
             if (generation.current === token) setProject(row);
         } catch (err) {
-            if (generation.current === token) {
-                setProject(null);
-                setError(err.message || 'Проект не найден');
-            }
+            if (generation.current === token) setError(err.message || 'Проект не найден');
         } finally {
             if (generation.current === token) setLoading(false);
         }
-    }, [id]);
+    }, [demo, id]);
 
     useEffect(() => {
         load();
-        return () => {
-            generation.current += 1;
-        };
+        return () => { generation.current += 1; };
     }, [load]);
 
-    const images = sortedImages(project?.images);
-    const cover = projectImageSrc(images[0]);
-    const gallery = images.slice(1).map(projectImageSrc).filter(Boolean);
-    const skills = chipList(project?.skills);
-    const students = Array.isArray(project?.students)
-        ? project.students
-        : Array.isArray(project?.students?.data)
-            ? project.students.data
-            : [];
+    const students = project?.students?.data ?? project?.students;
+    const visibleStudents = Array.isArray(students) ? students.filter(Boolean) : null;
+    const images = [...new Set(sortedImages(project?.images).map(projectImageSrc).filter(Boolean))];
+    const skills = project ? projectSkillLabels(project) : [];
+    const tags = project ? projectTagLabels(project) : [];
+    const city = project ? projectCityLabel(project) : '';
+    const description = project?.body || project?.summary;
 
     return (
-        <div className="catalog">
-            <Header designSystem />
-            <main className="catalog__main">
-                <p><Link className="catalog__back" to="/projects">К проектам</Link></p>
+        <div className="catalog project-detail" data-ds-theme data-role="employer">
+            <Header demoEmployer={demo} />
+            <main className="project-detail__main">
+                <Link className="project-detail__back" to={demo ? '/projects?demo=1' : '/projects'}>
+                    <img src={backIcon} width="17" height="13" alt="" />
+                    Вернуться к проектам
+                </Link>
 
-                {error ? (
-                    <div className="catalog__block catalog__errorState">
+                {loading && <p className="catalog__note" role="status">Загрузка проекта…</p>}
+                {error && (
+                    <div className="catalog__errorState">
                         <p className="catalog__error" role="alert">{error}</p>
-                        <button type="button" className="catalog__btn catalog__btn--ghost" onClick={load}>Повторить</button>
+                        <Button variant="ghost" onClick={load}>Повторить</Button>
                     </div>
-                ) : null}
-
-                {loading ? <p className="catalog__note" role="status">Загрузка проекта…</p> : null}
-
-                {project ? (
-                    <article className="catalog__article">
-                        <header className="catalog__head">
-                            <div className="catalog__headText">
-                                {project.section ? <p className="catalog__eyebrow">{project.section}</p> : null}
-                                <h1 className="catalog__title">{project.title || 'Без названия'}</h1>
-                                {project.summary ? <p className="catalog__lead">{project.summary}</p> : null}
-                            </div>
-                        </header>
-
-                        {cover ? (
-                            <div className="catalog__hero">
-                                <img src={cover} alt="" onError={hideBrokenImage} />
-                            </div>
-                        ) : null}
-
-                        {project.body ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">О проекте</h2>
-                                <p className="catalog__blockText">{project.body}</p>
-                            </section>
-                        ) : null}
-
-                        {skills.length ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Навыки</h2>
-                                <div className="catalog__chips">
-                                    {skills.map((skill) => (
-                                        <span key={skill} className="catalog__chip">{skill}</span>
-                                    ))}
-                                </div>
-                            </section>
-                        ) : null}
-
-                        {gallery.length ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Галерея</h2>
-                                <div className="catalog__gallery">
-                                    {gallery.map((src, index) => (
-                                        <img
-                                            key={`${src}-${index}`}
-                                            src={src}
-                                            alt=""
-                                            loading="lazy"
-                                            onError={hideBrokenImage}
-                                        />
-                                    ))}
-                                </div>
-                            </section>
-                        ) : null}
-
-                        {Array.isArray(project?.students) || Array.isArray(project?.students?.data) ? (
-                            <section className="catalog__block">
-                                <h2 className="catalog__blockTitle">Участники</h2>
-                                {students.length === 0 ? (
-                                    <p className="catalog__meta">Состав пока не указан.</p>
-                                ) : (
-                                    <ul className="catalog__people">
-                                        {students.map((person, index) => {
-                                            const name = [person?.firstName, person?.lastName]
-                                                .map((part) => String(part || '').trim())
-                                                .filter(Boolean)
-                                                .join(' ') || 'Студент';
-                                            const photo = personPhoto(person);
-                                            const initials = name.slice(0, 1).toUpperCase();
-                                            const profilePath = personProfilePath(person);
-                                            const personKey = person?.id != null ? String(person.id) : `${name}-${index}`;
-                                            const avatarKey = `${personKey}:${photo || ''}`;
-                                            const showAvatar = Boolean(photo) && !brokenAvatars.has(avatarKey);
-                                            return (
-                                                <li key={personKey} className="catalog__person">
-                                                    <div className="catalog__personIdentity">
-                                                        {showAvatar ? (
-                                                            <img
-                                                                className="catalog__avatar"
-                                                                src={photo}
-                                                                alt=""
-                                                                onError={() => setBrokenAvatars((prev) => new Set(prev).add(avatarKey))}
-                                                            />
-                                                        ) : (
-                                                            <span className="catalog__avatar" aria-hidden="true">{initials}</span>
-                                                        )}
-                                                        <div>
-                                                            <p className="catalog__personName">
-                                                                {profilePath ? (
-                                                                    <Link className="catalog__personLink" to={profilePath}>{name}</Link>
-                                                                ) : name}
-                                                            </p>
-                                                            <p className="catalog__meta">{personMeta(person || {})}</p>
-                                                        </div>
-                                                    </div>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
+                )}
+                {project && (
+                    <div className="project-detail__layout" data-team={visibleStudents !== null}>
+                        <article className="project-detail__content" key={id}>
+                            <header>
+                                {(project.section || tags.length > 0 || city) && (
+                                    <div className="project-detail__meta">
+                                        {project.section && <ProjectCategory>{project.section}</ProjectCategory>}
+                                        {tags.map((tag) => <ProjectCategory key={tag}>{tag}</ProjectCategory>)}
+                                        {city && <span className="project-category">{city}</span>}
+                                    </div>
                                 )}
-                            </section>
-                        ) : null}
-                    </article>
-                ) : null}
+                                <h1>{project.title || 'Без названия'}</h1>
+                                {skills.length > 0 && (
+                                    <div className="project-skills">
+                                        {skills.map((skill) => <Tag key={skill}>{skill}</Tag>)}
+                                    </div>
+                                )}
+                            </header>
+                            {images.length > 0 && <ProjectGallery images={images} />}
+                            {description && (
+                                <section className="project-detail__about">
+                                    <h2>О проекте</h2>
+                                    <p>{description}</p>
+                                </section>
+                            )}
+                        </article>
+                        {visibleStudents && <ProjectParticipants key={id} students={visibleStudents}
+                            projectTitle={project.title || 'Проект'} canInvite={role === 'RECRUITER' || (demo && !role)} />}
+                    </div>
+                )}
             </main>
         </div>
     );

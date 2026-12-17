@@ -11,7 +11,7 @@ import {
     REGISTRATION_USERNAME_KEY,
 } from '../services/authApi.js';
 import { getRecruiterMe } from '../services/getApi.js';
-import { resolveStudentOnboarding } from '../services/studentOnboardingApi.js';
+import { resolveStudentOnboarding, STUDENT_STAGE } from '../services/studentOnboardingApi.js';
 import { useSession } from '../components/auth/sessionContext.js';
 import SessionFeedback from '../components/auth/SessionFeedback.jsx';
 
@@ -26,11 +26,11 @@ const viewFromUrl = (pathname, search) => {
     return 'register';
 };
 
-const fallbackPath = (from) => {
-    if (typeof from !== 'string' || !/^\/(?![/\\])/.test(from)) return '/students';
+const fallbackPath = (from, defaultPath) => {
+    if (typeof from !== 'string' || !/^\/(?![/\\])/.test(from)) return defaultPath;
     const pathname = from.split(/[?#]/, 1)[0];
     return ['/login', '/registration', '/forgot-password', '/onboarding'].includes(pathname)
-        ? '/students'
+        ? defaultPath
         : from;
 };
 
@@ -75,10 +75,13 @@ const Auth = () => {
                 return;
             }
 
-            let destination = fallbackPath(from);
+            let destination = fallbackPath(from, role === 'STUDENT' ? '/profile' : '/students');
             if (role === 'STUDENT') {
                 const onboarding = await resolveStudentOnboarding(me).catch(() => null);
                 if (onboarding) destination = onboarding.path || '/resume/create';
+                if (view === 'register-student' && onboarding?.stage === STUDENT_STAGE.QUESTIONNAIRE) {
+                    destination = '/profile';
+                }
             }
             if (role === 'RECRUITER') destination = '/recruitment-requests';
             if (!cancelled) navigate(destination, { replace: true });
@@ -116,8 +119,8 @@ const Auth = () => {
     };
 
     const handleRegisterSuccess = (role, username, meta = {}) => {
-        if (role === 'student' && meta.next === 'questionnaire') {
-            navigate('/resume/create', { replace: true });
+        if (role === 'student' && meta.next === 'resume') {
+            navigate('/profile', { replace: true });
             return;
         }
         if (role === 'recruiter') {

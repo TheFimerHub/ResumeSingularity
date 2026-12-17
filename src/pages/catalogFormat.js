@@ -117,3 +117,47 @@ export function formatWhen(value) {
  */
 export { OWNER_FIELDS } from '../utils/release109Logic.js';
 export { belongsToCard as belongsToUser } from '../utils/release109Logic.js';
+
+export const projectCategories = [
+    'Разработка', 'Аналитика', 'Дизайн', 'Разноплановый',
+];
+
+export const projectTagOptions = ['БУТКЕМП’26', 'Стартап'];
+
+function itemLabel(item) {
+    const value = typeof item === 'string' ? item : item?.name || item?.title;
+    return typeof value === 'string' ? value.trim() : '';
+}
+
+export function projectTagLabels(project) {
+    return [...new Set(asArray(project.tags).map(itemLabel).filter(Boolean).map((tag) => {
+        const key = tag.toLocaleLowerCase('ru').replace(/[^a-zа-яё]/g, '');
+        if (key === 'bootcamp' || key === 'буткемп') return projectTagOptions[0];
+        if (key === 'startup' || key === 'стартап') return projectTagOptions[1];
+        return tag;
+    }))];
+}
+
+export function projectCityLabel(project) {
+    return itemLabel(project.city) || itemLabel(project.cityName) || '';
+}
+
+export function projectSkillLabels(project) {
+    return [...new Set([...asArray(project.directions), ...asArray(project.skills)]
+        .map(itemLabel)
+        .filter(Boolean))];
+}
+
+export function projectSearchFields(project, { city = projectCityLabel(project), tags = projectTagLabels(project) } = {}) {
+    return [
+        project.title, project.summary, project.body, project.section, city,
+        ...tags, ...asArray(project.tags).map(itemLabel), ...projectSkillLabels(project),
+    ];
+}
+
+const studentPlural = new Intl.PluralRules('ru');
+const studentLabels = { one: 'студент', few: 'студента', many: 'студентов', other: 'студентов' };
+
+export function studentCountLabel(count) {
+    return `${count} ${studentLabels[studentPlural.select(count)]}`;
+}

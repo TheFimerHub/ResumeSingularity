@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import StudentProfileResume from '../components/studentProfileResume/StudentProfileResume.jsx';
 import RecruiterProfile from '../components/recruiterProfile/RecruiterProfile.jsx';
@@ -170,7 +170,7 @@ const SettingsPage = () => {
 
     return (
         <div className={isRecruiterProfile ? 'partnerAccountShell' : undefined}>
-            <Header designSystem />
+            <Header />
             <main className={`accountPage${showProfileShell ? ' accountPage--profile' : ''}${isRecruiterProfile ? ' accountPage--partner' : ''}`}>
                 <div className={`accountPage__inner${showProfileShell ? ' accountPage__inner--wide' : ''}`}>
                     {loading ? (
@@ -185,9 +185,6 @@ const SettingsPage = () => {
                                 данные появятся здесь.
                             </p>
                             <p className="accountPage__settingsNav">
-                                <Link to="/chats" className="accountPage__settingsNavLink">
-                                    Перейти к чатам
-                                </Link>
                                 <button
                                     type="button"
                                     className="accountPage__settingsNavLink accountPage__settingsNavLink--btn"

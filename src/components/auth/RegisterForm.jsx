@@ -547,7 +547,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
             clearRegistrationDraft();
             setRegistrationCompleted(true);
             trackAnalyticsEvent(ANALYTICS_EVENT.REGISTRATION_COMPLETED);
-            onSuccess(role, assignedUsername, { next: 'questionnaire' });
+            onSuccess(role, assignedUsername, { next: 'resume' });
         } catch (err) {
             const message = err.message || 'Не удалось завершить регистрацию';
             setError(message);

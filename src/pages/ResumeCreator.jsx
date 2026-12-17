@@ -320,7 +320,6 @@ const ResumeCreator = () => {
 
     /** Дальше этого шага по клику на прогресс нельзя — пока не пройдены обязательные шаги. */
     const [maxReachedStep, setMaxReachedStep] = useState(1);
-    const [resumeComplete, setResumeComplete] = useState(false);
     const [studentId, setStudentId] = useState(null);
     /** Город с сервера при boot — старые профили вне кампусного списка не блокируем. */
     const [legacyCity, setLegacyCity] = useState('');
@@ -1166,7 +1165,6 @@ const ResumeCreator = () => {
                     clearResumeCreatorStep(studentId);
                     clearExperienceDraft(studentId);
                     clearProfileDraft(studentId);
-                    setResumeComplete(true);
                     if (submitted) {
                         showToast('Анкета отправлена на проверку');
                     }
@@ -1177,7 +1175,6 @@ const ResumeCreator = () => {
                 clearResumeCreatorStep(studentId);
                 clearExperienceDraft(studentId);
                 clearProfileDraft(studentId);
-                setResumeComplete(true);
                 showToast('Резюме сохранено');
                 navigate('/profile', { replace: true });
                 return;
@@ -1764,7 +1761,7 @@ const ResumeCreator = () => {
     if (bootLoading) {
         return (
             <Layout>
-                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/account')} />
+                <Header onAvatarClick={() => navigate('/account')} />
                 <div className="studentCreatorLayout__content">
                     <p style={{ color: '#8e8e93' }}>Загружаем резюме…</p>
                 </div>
@@ -1775,7 +1772,7 @@ const ResumeCreator = () => {
     if (bootError) {
         return (
             <Layout>
-                <Header resumeComplete={false} onMessagesClick={() => navigate('/chats')} onAvatarClick={() => navigate('/account')} />
+                <Header onAvatarClick={() => navigate('/account')} />
                 <div className="studentCreatorLayout__content">
                     <p style={{ color: '#e74c3c', maxWidth: 520, textAlign: 'center' }}>{bootError}</p>
                 </div>
@@ -1976,9 +1973,7 @@ const ResumeCreator = () => {
     return (
         <Layout>
             <Header
-                resumeComplete={resumeComplete}
                 avatarSrc={photoPreview || undefined}
-                onMessagesClick={() => navigate('/chats')}
                 onAvatarClick={() => navigate('/account')}
             />
             <div className="studentCreatorLayout__content">

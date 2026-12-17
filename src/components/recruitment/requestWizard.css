@@ -1,7 +1,6 @@
 .requestsPage--wizard {
     --wizard-body: 16px;
     --wizard-accent: var(--requests-pink-soft);
-    --wizard-danger: var(--requests-red);
     --wizard-panel-padding: 28px;
     --wizard-panel-radius: var(--ds-radius-panel);
 }
@@ -10,24 +9,6 @@
     width: min(940px, calc(100% - 64px));
     font-size: var(--wizard-body);
     line-height: 1.4;
-}
-
-.requestWizardPage .requestsPage__back {
-    min-height: 32px;
-    font-size: var(--wizard-body);
-}
-
-.requestWizardPage__backButton {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font: inherit;
-    cursor: pointer;
-}
-
-.requestWizardPage .requestsPage__back:focus-visible {
-    outline: 2px solid var(--wizard-accent);
-    outline-offset: 3px;
 }
 
 .requestWizardPage__title {
@@ -107,7 +88,7 @@
     overflow-wrap: anywhere;
 }
 
-.requestWizard__required {
+.requestWizard__picker .ds-catalog-picker__required {
     color: var(--wizard-accent);
 }
 
@@ -119,10 +100,6 @@
     color: var(--ds-error-text);
 }
 
-.requestWizard__more {
-    justify-self: start;
-}
-
 .requestWizard__picker {
     min-height: 0;
     scroll-margin-top: 18px;
@@ -130,25 +107,6 @@
 
 .requestWizard__picker :is(.ds-tag-search input, .ds-tag) {
     scroll-margin-top: 18px;
-}
-
-.requestWizard__picker:focus {
-    outline: 2px solid var(--wizard-danger);
-    outline-offset: 2px;
-}
-
-.requestWizard__pickerMessage {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
-}
-
-.requestWizard__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 4px 0;
 }
 
 .requestWizard__payment {
@@ -166,17 +124,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--ds-space-xs) var(--ds-space-lg);
-}
-
-.requestWizard__submitError {
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--wizard-danger);
-    border-radius: 10px;
-    background: #371f22;
-    color: #ffd2d1;
-    overflow-wrap: anywhere;
-    scroll-margin-top: 18px;
 }
 
 .requestWizard__footerBar,
@@ -207,12 +154,6 @@
     margin-inline-start: auto;
 }
 
-@media (pointer: coarse) {
-    .requestWizard__picker button.ds-tag {
-        min-height: var(--ds-size-control);
-    }
-}
-
 @media (max-width: 700px) {
     .requestsPage--wizard {
         --wizard-panel-padding: 18px;
@@ -233,10 +174,6 @@
 }
 
 @media (max-width: 540px) {
-    .requestWizardPage {
-        padding-top: 20px;
-    }
-
     .requestWizard__row--catalogues {
         grid-template-columns: 1fr;
     }

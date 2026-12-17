@@ -183,11 +183,9 @@ export const pathForStudentStage = (stage) => {
         case STUDENT_STAGE.QUESTIONNAIRE:
             return '/resume/create';
         case STUDENT_STAGE.PENDING_REVIEW:
-            return '/profile';
         case STUDENT_STAGE.REJECTED:
-            return '/profile';
         case STUDENT_STAGE.APPROVED:
-            return '/students';
+            return '/profile';
         default:
             return '/students';
     }

@@ -10,7 +10,7 @@
     font-family: 'Inter', sans-serif;
 }
 
-.studentCreatorLayout > .studentCreatorHeader {
+.studentCreatorLayout > .ds-product-header-container {
     flex-shrink: 0;
 }
 

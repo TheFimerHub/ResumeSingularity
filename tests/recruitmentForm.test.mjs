@@ -105,6 +105,16 @@ test('14. форма заявки восстанавливает новые по
     assert.equal(form.publishedFrom, '2026-12-01T09:00');
 });
 
+test('название заявки сохраняется в companyName и восстанавливается из ответа API', () => {
+    const title = 'Стажёр в продуктовую команду';
+    for (const serialize of [draftPayloadFromForm, payloadFromForm]) {
+        const payload = serialize({ ...fullForm(), companyName: `  ${title}  ` });
+        assert.equal(payload.companyName, title);
+        assert.equal(Object.hasOwn(payload, 'title'), false);
+        assert.equal(formFromRequest(payload).companyName, title);
+    }
+});
+
 test('15. некорректное окно публикации отклоняется до запроса', () => {
     assert.throws(
         () => draftPayloadFromForm({

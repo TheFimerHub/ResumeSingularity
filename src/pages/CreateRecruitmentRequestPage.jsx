@@ -1,16 +1,17 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Header from '../components/header/Header.jsx';
 import RecruitmentRequestWizard from '../components/recruitment/RecruitmentRequestWizard.jsx';
-import { BackArrowIcon } from '../components/recruitment/requests/icons.jsx';
+import { BackNavigation } from '../../design-system/components.jsx';
 import { useSession } from '../components/auth/sessionContext.js';
 import { createRecruitmentDraft, createRecruitmentRequest } from '../services/recruitmentApi.js';
 import { draftPayloadFromForm, payloadFromForm } from '../utils/recruitmentForm.js';
+import { recordRequestActivity } from '../utils/requestActivity.js';
 import './requestsPage.css';
 
 const CreateRecruitmentRequestPage = () => {
     const navigate = useNavigate();
 
-    const { role } = useSession();
+    const { role, me } = useSession();
 
     if (role !== 'RECRUITER') {
         return <Navigate to="/recruitment-requests" replace />;
@@ -18,22 +19,18 @@ const CreateRecruitmentRequestPage = () => {
 
     async function handleSave(form, mode) {
         const draft = mode === 'draft';
-        if (draft) {
-            await createRecruitmentDraft(draftPayloadFromForm(form));
-        } else {
-            await createRecruitmentRequest(payloadFromForm(form));
-        }
+        const request = draft
+            ? await createRecruitmentDraft(draftPayloadFromForm(form))
+            : await createRecruitmentRequest(payloadFromForm(form));
+        recordRequestActivity(me?.id, request?.id ?? request?.data?.id);
         navigate('/recruitment-requests', { state: { notice: draft ? 'Черновик сохранён' : 'Заявка создана' } });
     }
 
     return (
         <div className="requestsPage requestsPage--wizard" data-ds-theme data-role="employer">
-            <Header designSystem />
+            <Header />
             <main className="requestsPage__main requestWizardPage">
-                <Link className="requestsPage__back" to="/recruitment-requests">
-                    <BackArrowIcon />
-                    К заявкам
-                </Link>
+                <BackNavigation as={Link} to="/recruitment-requests">К заявкам</BackNavigation>
                 <h1 className="requestWizardPage__title">Создать заявку</h1>
                 <RecruitmentRequestWizard onSave={handleSave} />
             </main>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Header from '../../header/Header.jsx';
-import { Button } from '../../../../design-system/components.jsx';
+import { useSession } from '../../auth/sessionContext.js';
+import { Button, Chevron, MessageDialog } from '../../../../design-system/components.jsx';
 import { EmptyState, ListTabs } from '../../../../design-system/list-patterns.jsx';
 import { Toast } from '../../../../design-system/toast.jsx';
 import { Icon } from '../../../../design-system/icons/index.jsx';
@@ -16,9 +17,11 @@ import {
     sortResponseDate,
 } from './requestUtils.js';
 import { getAllSpecialities } from '../../../services/studentApi.js';
+import { readRequestActivity, recordRequestActivity } from '../../../utils/requestActivity.js';
 import {
     acceptRecruitmentResponse,
     closeRecruitmentRequest,
+    deleteRecruitmentRequest,
     filterRecruitmentRequests,
     listCatalogCities,
     listRecruitmentResponses,
@@ -53,22 +56,25 @@ async function loadAllRequests() {
     const rows = [];
     let page = 0;
     let totalPages = 1;
+    let totalElements = 0;
 
     do {
         const result = await filterRecruitmentRequests({ page, size: PAGE_SIZE });
         rows.push(...(result.data || []));
         totalPages = Math.max(1, Number(result.totalPages) || 1);
+        totalElements = result.totalElements;
         page += 1;
     } while (page < totalPages && page < MAX_PAGES);
 
     const seen = new Set();
-    return rows.filter((row) => {
+    const requests = rows.filter((row) => {
         if (row?.id == null || row.id === '') return false;
         const key = String(row.id);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
     });
+    return { requests, total: Math.max(totalElements, requests.length) };
 }
 
 async function mapWithConcurrency(items, limit, worker) {
@@ -86,9 +92,12 @@ async function mapWithConcurrency(items, limit, worker) {
 }
 
 const RecruiterRequestsPage = () => {
+    const { me } = useSession();
     const location = useLocation();
     const navigate = useNavigate();
     const generation = useRef(0);
+    const heading = useRef(null);
+    const deleteInFlight = useRef(false);
     const responsesPanel = useRef(null);
     const focusResponsesPanel = useRef(false);
 
@@ -100,6 +109,7 @@ const RecruiterRequestsPage = () => {
     const [responseRequestFilter, setResponseRequestFilter] = useState('');
 
     const [requests, setRequests] = useState([]);
+    const [requestTotal, setRequestTotal] = useState(0);
     const [responses, setResponses] = useState([]);
     const [responseStates, setResponseStates] = useState({});
     const [specialities, setSpecialities] = useState([]);
@@ -113,6 +123,9 @@ const RecruiterRequestsPage = () => {
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
     const [closingId, setClosingId] = useState(null);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
     const [busyResponse, setBusyResponse] = useState(null);
 
     const load = useCallback(async () => {
@@ -144,7 +157,7 @@ const RecruiterRequestsPage = () => {
         );
 
         try {
-            const rows = await loadAllRequests();
+            const { requests: rows, total } = await loadAllRequests();
             if (generation.current !== token) return;
 
             const withResponses = rows.slice(0, MAX_REQUESTS_WITH_RESPONSES);
@@ -187,6 +200,7 @@ const RecruiterRequestsPage = () => {
             });
 
             setRequests(rows);
+            setRequestTotal(total);
             setResponses(nextResponses);
             setResponseStates(nextStates);
             setTruncatedResponses(rows.length > withResponses.length);
@@ -267,24 +281,43 @@ const RecruiterRequestsPage = () => {
             ? requests.filter((request) => requestDisplayStatus(request.status) === statusFilter)
             : [...requests];
 
-        const requestTime = (request) => {
-            const published = parseDate(request.publishedFrom);
-            if (published) return published.getTime();
-            const id = Number(request.id);
-            return Number.isFinite(id) ? id : 0;
-        };
-
         if (sortValue === 'responses') {
             rows.sort((first, second) => (
                 (responseCounts[String(second.id)] || 0)
                 - (responseCounts[String(first.id)] || 0)
             ));
         } else {
-            rows.sort((first, second) => requestTime(second) - requestTime(first));
+            const responseActivity = new Map();
+            for (const response of responses) {
+                const key = String(response.requestId);
+                const latest = Math.max(responseActivity.get(key) ?? 0, sortResponseDate(response),
+                    parseDate(response.updatedAt)?.getTime() ?? 0);
+                responseActivity.set(key, latest);
+            }
+            const now = Date.now();
+            const activityById = new Map(rows.map((request) => {
+                const published = parseDate(request.publishedFrom)?.getTime() ?? 0;
+                return [request.id, Math.max(
+                    readRequestActivity(me?.id, request.id),
+                    responseActivity.get(String(request.id)) ?? 0,
+                    parseDate(request.updatedAt)?.getTime() ?? 0,
+                    parseDate(request.createdAt)?.getTime() ?? 0,
+                    parseDate(request.closedAt)?.getTime() ?? 0,
+                    request.status !== 'DRAFT' && published <= now ? published : 0,
+                )];
+            }));
+            rows.sort((first, second) => activityById.get(second.id) - activityById.get(first.id));
         }
 
         return rows;
-    }, [requests, statusFilter, sortValue, responseCounts]);
+    }, [requests, statusFilter, sortValue, responseCounts, responses, me?.id]);
+
+    const closedRequests = statusFilter ? [] : filteredRequests.filter(
+        (request) => requestDisplayStatus(request.status) === 'CLOSED',
+    );
+    const visibleRequests = closedRequests.length ? filteredRequests.filter(
+        (request) => requestDisplayStatus(request.status) !== 'CLOSED',
+    ) : filteredRequests;
 
     const filteredResponses = useMemo(() => {
         let rows = responseRequestFilter
@@ -342,6 +375,7 @@ const RecruiterRequestsPage = () => {
         setClosingId(String(request.id));
         try {
             await closeRecruitmentRequest(request.id);
+            recordRequestActivity(me?.id, request.id);
             setRequests((current) => current.map((row) => (
                 String(row.id) === String(request.id) ? { ...row, status: 'CLOSED' } : row
             )));
@@ -355,6 +389,39 @@ const RecruiterRequestsPage = () => {
             notify(failure.message || 'Не удалось закрыть заявку', 'error');
         } finally {
             setClosingId(null);
+        }
+    }
+
+    function confirmDelete(request) {
+        setDeleteError('');
+        setDeleteTarget(request);
+    }
+
+    async function handleDelete() {
+        if (!deleteTarget || deleteInFlight.current) return;
+        const id = String(deleteTarget.id);
+        deleteInFlight.current = true;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await deleteRecruitmentRequest(id);
+            setRequests(current => current.filter(request => String(request.id) !== id));
+            setResponses(current => current.filter(response => String(response.requestId) !== id));
+            setResponseStates(current => {
+                const next = { ...current };
+                delete next[id];
+                return next;
+            });
+            setRequestTotal(total => Math.max(0, total - 1));
+            setResponseRequestFilter(current => String(current) === id ? '' : current);
+            setDeleteTarget(null);
+            notify('Заявка удалена');
+            requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+        } catch (failure) {
+            setDeleteError(failure?.responseBody?.message || 'Не удалось удалить заявку. Попробуйте ещё раз.');
+        } finally {
+            deleteInFlight.current = false;
+            setDeleting(false);
         }
     }
 
@@ -375,6 +442,7 @@ const RecruiterRequestsPage = () => {
             } else {
                 await rejectRecruitmentResponse(response.requestId, response.id);
             }
+            recordRequestActivity(me?.id, response.requestId);
             setResponses((current) => current.map((row) => (
                 String(row.id) === String(response.id)
                     && String(row.requestId) === String(response.requestId)
@@ -389,18 +457,41 @@ const RecruiterRequestsPage = () => {
         }
     }
 
+    function renderRequestCards(rows) {
+        return (
+            <div className="requestsList__grid">
+                {rows.map((request) => (
+                    <RequestCard
+                        key={request.id}
+                        request={request}
+                        specialities={specialities}
+                        cities={cities}
+                        responsesCount={responseCounts[String(request.id)] || 0}
+                        newResponsesCount={requestStats[String(request.id)]?.pendingOpen}
+                        responsesState={responseStates[String(request.id)]}
+                        onOpenResponses={handleOpenResponses}
+                        onClose={handleClose}
+                        onDelete={confirmDelete}
+                        closing={closingId === String(request.id)}
+                    />
+                ))}
+            </div>
+        );
+    }
+
     const inbox = <Icon name="request-inbox" source="product" size={24} />;
     const newResponseCount = Object.values(requestStats).reduce((sum, stats) => sum + stats.pendingOpen, 0);
+    const requestsCountLabel = loading || loadError ? 'Заявки' : `Заявки (${requestTotal})`;
     const responsesCountLabel = loading || loadError
         ? 'Все отклики'
         : `Все отклики (${truncatedResponses || responseErrorCount > 0 ? '≥ ' : ''}${responses.length})`;
 
     return (
         <div className="requestsList ds" data-role="employer">
-            <Header designSystem />
+            <Header />
             <main className="requestsList__main">
                 <header className="requestsList__heading">
-                    <h1>Мои заявки</h1>
+                    <h1 ref={heading} tabIndex={-1}>Мои заявки</h1>
                 </header>
 
                 <ListTabs
@@ -409,7 +500,7 @@ const RecruiterRequestsPage = () => {
                     value={tab}
                     onChange={handleTabChange}
                     items={[
-                        { id: 'requests', label: 'Заявки' },
+                        { id: 'requests', label: requestsCountLabel },
                         { id: 'responses', label: responsesCountLabel, icon: inbox, count: newResponseCount, countPrefix: '+' },
                     ]}
                 />
@@ -440,22 +531,18 @@ const RecruiterRequestsPage = () => {
                             />
 
                             {filteredRequests.length > 0 ? (
-                                <div className="requestsList__grid">
-                                    {filteredRequests.map((request) => (
-                                        <RequestCard
-                                            key={request.id}
-                                            request={request}
-                                            specialities={specialities}
-                                            cities={cities}
-                                            responsesCount={responseCounts[String(request.id)] || 0}
-                                            newResponsesCount={requestStats[String(request.id)]?.pendingOpen}
-                                            responsesState={responseStates[String(request.id)]}
-                                            onOpenResponses={handleOpenResponses}
-                                            onClose={handleClose}
-                                            closing={closingId === String(request.id)}
-                                        />
-                                    ))}
-                                </div>
+                                <>
+                                    {visibleRequests.length > 0 && renderRequestCards(visibleRequests)}
+                                    {closedRequests.length > 0 && (
+                                        <details className="requestsList__closed" open>
+                                            <summary>
+                                                Закрытые ({closedRequests.length})
+                                                <Chevron className="requestsList__closedChevron" />
+                                            </summary>
+                                            {renderRequestCards(closedRequests)}
+                                        </details>
+                                    )}
+                                </>
                             ) : requests.length === 0 ? (
                                 <EmptyState
                                     title="У вас пока нет заявок"
@@ -542,6 +629,14 @@ const RecruiterRequestsPage = () => {
                 Создать заявку
             </Button>
             <Toast notification={notification} onDismiss={dismissToast} />
+            <MessageDialog open={Boolean(deleteTarget)} title="Удалить заявку?"
+                description={deleteTarget && `Заявка «${requestTitle(deleteTarget, specialities)}» исчезнет из списка. Восстановить её из кабинета нельзя.`}
+                onDismiss={() => setDeleteTarget(null)} dismissLabel="Отмена" dismissDisabled={deleting}
+                content={deleteError && <p className="ds-message-dialog__error" role="alert">{deleteError}</p>}>
+                <Button variant="danger" busy={deleting} onClick={handleDelete}>
+                    {deleting ? 'Удаляем…' : 'Удалить заявку'}
+                </Button>
+            </MessageDialog>
         </div>
     );
 };

@@ -76,6 +76,11 @@ export const closeRecruitmentRequest = (id) =>
         debugStage: 'request.close',
     });
 
+export const deleteRecruitmentRequest = (id) =>
+    apiClientJson(`recruitment-requests/${pathId(id)}/delete`, {
+        method: 'POST',
+    });
+
 export const archiveRecruitmentRequest = (id) =>
     apiClientJson(`recruitment-requests/${pathId(id)}/archive`, {
         method: 'POST',

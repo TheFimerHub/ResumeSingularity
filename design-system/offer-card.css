@@ -1,0 +1,84 @@
+.ds-offer-card {
+    min-width: 0;
+    gap: var(--ds-space-md);
+    padding: var(--ds-space-xl);
+    border-radius: var(--ds-radius-panel);
+    color: var(--ds-text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.ds-offer-card h3 {
+    margin: 0;
+    font: var(--ds-font-heading);
+}
+
+.ds-offer-card__top,
+.ds-offer-card__footer,
+.ds-offer-card__footer ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--ds-space-xs) var(--ds-space-md);
+}
+
+.ds-offer-card__top:empty { display: none; }
+.ds-offer-card__top,
+.ds-offer-card__footer { justify-content: space-between; }
+.ds-offer-card__salary { color: var(--ds-text-primary); }
+.ds-offer-card__description,
+.ds-offer-card__specialities {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+.ds-offer-card__footer {
+    margin-block-start: auto;
+    padding-block-start: var(--ds-space-md);
+    border-block-start: 1px solid var(--ds-border-subtle);
+    color: var(--ds-text-secondary);
+}
+
+.ds-offer-card__footer ul { padding: 0; margin: 0; list-style: none; }
+.ds-offer-card__footer > span { color: var(--ds-accent-text); }
+.ds-offer-card:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+
+@media (max-width: 700px) {
+    .ds-offer-card { padding: var(--ds-space-lg); }
+}
+
+.ds-offer-card__footer li,
+.ds-offer-card__footer > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-xs);
+}
+
+.ds-offer-card__footer svg { flex: none; }
+
+.ds-offer-card__format {
+    background: var(--offer-format-surface, var(--ds-surface-raised));
+    color: var(--offer-format-text, var(--ds-text-primary));
+}
+
+.ds-offer-card__format[data-tone="project"] {
+    --offer-format-surface: var(--ds-pink-950);
+    --offer-format-text: var(--ds-pink-200);
+}
+
+.ds-offer-card__format[data-tone="practice"] {
+    --offer-format-surface: var(--ds-warning-surface);
+    --offer-format-text: var(--ds-warning-text);
+}
+
+.ds-offer-card__format[data-tone="internship"] {
+    --offer-format-surface: var(--ds-info-surface);
+    --offer-format-text: var(--ds-info-text);
+}
+
+.ds-offer-card__format[data-tone="vacancy"] {
+    --offer-format-surface: var(--ds-success-surface);
+    --offer-format-text: var(--ds-success-text);
+}

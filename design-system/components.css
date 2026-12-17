@@ -25,6 +25,12 @@
 .ds-button--secondary { --button-bg: var(--ds-action-secondary); --button-hover: var(--ds-action-secondary-hover); --button-pressed: var(--ds-action-secondary-pressed); --button-text: var(--ds-text-primary); }
 .ds-button--ghost { --button-bg: transparent; --button-hover: var(--ds-surface-raised); --button-pressed: var(--ds-surface-hover); --button-text: var(--ds-text-primary); }
 .ds-button--outline { --button-bg: transparent; --button-hover: var(--ds-surface-raised); --button-pressed: var(--ds-surface-hover); --button-text: var(--ds-text-primary); }
+.ds-button--danger {
+  --button-bg: var(--ds-error-surface);
+  --button-hover: color-mix(in srgb, var(--ds-error-surface), var(--ds-error-text) 12%);
+  --button-pressed: color-mix(in srgb, var(--ds-error-surface), var(--ds-error-text) 20%);
+  --button-text: var(--ds-error-text);
+}
 :is(.ds, [data-ds-theme]) .ds-button--outline { border: 1px solid var(--ds-border-control); }
 .ds-button:not(:disabled):is(:hover, [data-preview="hover"]) { background: var(--button-hover); }
 .ds-button:not(:disabled):is(:active, [data-preview="pressed"]) { background: var(--button-pressed); }
@@ -35,6 +41,21 @@
 .ds-spinner { flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ds-spin .8s linear infinite; }
 @keyframes ds-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .ds-spinner { animation: none; } }
+
+:is(.ds, [data-ds-theme]) .ds-back-navigation {
+  display: inline-flex; align-items: center; gap: var(--ds-space-sm);
+  justify-self: start; width: fit-content; min-height: 32px;
+  padding: 0; border: 0; border-radius: var(--ds-radius-field);
+  background: transparent; color: var(--ds-text-secondary);
+  font: var(--ds-font-body); text-decoration: none; cursor: pointer;
+}
+.ds-back-navigation svg { flex: none; }
+:is(.ds, [data-ds-theme]) .ds-back-navigation:hover:not(:disabled) { color: var(--ds-text-primary); }
+.ds-back-navigation:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 3px; }
+:is(.ds, [data-ds-theme]) .ds-back-navigation:disabled { color: var(--ds-text-disabled); cursor: default; }
+@media (pointer: coarse) {
+  :is(.ds, [data-ds-theme]) .ds-back-navigation { min-height: var(--ds-size-control); }
+}
 
 .ds-field { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--ds-text-primary); }
 .ds-field-heading { position: relative; display: flex; align-items: center; gap: var(--ds-space-xs); }
@@ -171,23 +192,35 @@
   background: radial-gradient(circle closest-side, var(--ds-accent-solid) 68%, transparent 76%);
 }
 .ds-choice input[type="radio"]:disabled { opacity: .48; }
-.ds-choice:not(.ds-choice--switch) input[type="checkbox"]:checked {
-  appearance: none;
+.ds-choice--checkbox { position: relative; }
+.ds-choice--checkbox input,
+.ds-filter-choice > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.ds-checkbox-mark {
   display: grid;
   place-items: center;
   flex: none;
-  background: color-mix(in srgb, var(--ds-accent-solid), black 35%);
-  border-radius: 3px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--ds-border-control);
+  border-radius: 6px;
 }
-.ds-choice:not(.ds-choice--switch) input[type="checkbox"]:checked::before {
-  content: '';
-  width: 6px;
-  height: 10px;
-  border: solid var(--ds-white);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-1px) rotate(45deg);
+.ds-checkbox-mark svg { visibility: hidden; }
+input:checked ~ .ds-checkbox-mark {
+  border-color: transparent;
+  background: var(--ds-accent-solid);
+  color: var(--ds-neutral-950);
 }
-.ds-choice:not(.ds-choice--switch) input[type="checkbox"]:checked:disabled { opacity: .48; }
+input:checked ~ .ds-checkbox-mark svg { visibility: visible; }
+input:disabled ~ .ds-checkbox-mark { opacity: .48; }
+.ds-choice--checkbox input:focus-visible + .ds-checkbox-mark {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 3px;
+}
 .ds-choice--switch { position: relative; }
 .ds-choice--switch input {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -250,6 +283,44 @@
   padding: var(--ds-space-lg); border-radius: var(--ds-radius-button);
 }
 .ds-card h4, .ds-container h4 { margin: 0; font: var(--ds-font-heading); }
+.ds-message-dialog,
+.ds-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+.ds-message-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: clamp(16px, 5vw, var(--ds-space-xl));
+  border: 0;
+  border-radius: var(--ds-radius-panel);
+  background: var(--ds-surface-panel);
+  color: var(--ds-text-primary);
+}
+.ds-message-dialog::backdrop { background: rgb(0 0 0 / 72%); }
+.ds-message-dialog h2 { margin: 0; font: var(--ds-font-heading); }
+.ds-message-dialog p { margin: var(--ds-space-sm) 0 0; color: var(--ds-text-secondary); font: var(--ds-font-body); }
+.ds-message-dialog .ds-message-dialog__error { color: var(--ds-error-text); }
+.ds-message-dialog__preview {
+  margin: var(--ds-space-lg) 0 0;
+  padding: var(--ds-space-md) var(--ds-space-lg);
+  border-radius: var(--ds-radius-field);
+  background: var(--ds-surface-control);
+  font: var(--ds-font-body);
+}
+.ds-message-dialog__actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--ds-space-sm);
+  margin-block-start: var(--ds-space-xl);
+}
+.ds-message-dialog__actions .ds-button:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 3px; }
 .ds-card p, .ds-container p { color: var(--ds-text-secondary); }
 .ds-card--standard, .ds-container--inset { background: var(--ds-surface-control); }
 .ds-card--accent { background: var(--ds-accent-subtle); }
@@ -259,8 +330,9 @@
 @media (forced-colors: active) {
   .ds-choice input[type="radio"] { appearance: auto; }
   .ds-choice input[type="radio"]:checked { background: transparent; }
-  .ds-choice:not(.ds-choice--switch) input[type="checkbox"]:checked { appearance: auto; }
-  .ds-choice:not(.ds-choice--switch) input[type="checkbox"]:checked::before { content: none; }
+  .ds-checkbox-mark { border-color: ButtonText; }
+  input:checked ~ .ds-checkbox-mark { border-color: Highlight; color: Highlight; }
+  input:disabled ~ .ds-checkbox-mark { border-color: GrayText; color: GrayText; opacity: 1; }
   .ds-button { border: 1px solid ButtonText; }
   .ds-control :is(input, select, textarea)[aria-invalid="true"] { border-bottom-color: ButtonText; }
   .ds-switch-track { border-color: ButtonText; }

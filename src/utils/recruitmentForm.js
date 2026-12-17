@@ -80,7 +80,6 @@ export function getRecruitmentFormErrors(form, { draft = false } = {}) {
 
 export function emptyRequestForm() {
     return {
-        title: '',
         companyName: '',
         tasks: '',
         qualificationRequirements: '',
@@ -110,7 +109,6 @@ export function formFromRequest(row) {
 
     const count = Number(row?.studentCount);
     return {
-        title: row?.title ?? '',
         companyName: row?.companyName ?? '',
         tasks: row?.tasks ?? '',
         qualificationRequirements: row?.qualificationRequirements ?? '',
@@ -181,7 +179,6 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
-        ...(source.title !== undefined ? { title: optionalText(source.title) } : {}),
         companyName: optionalText(source.companyName),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,
