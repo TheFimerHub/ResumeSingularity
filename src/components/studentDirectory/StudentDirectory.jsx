@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Status, Tag, TagSearch } from '../../../design-system/components.jsx';
 import { Icon } from '../../../design-system/icons/index.jsx';
-import { EmptyState, FilterChoice, ViewSwitcher } from '../../../design-system/list-patterns.jsx';
+import { DirectoryFilterGroup, DirectoryFilters, EmptyState, ViewSwitcher } from '../../../design-system/list-patterns.jsx';
 import { filterStudentCardsPage, getAllSkills, getAllSpecialities } from '../../services/studentApi.js';
 import { searchCityPage } from '../../services/getApi.js';
 import { getJobSearchMeta } from '../../utils/studentStatus.js';
@@ -10,7 +10,6 @@ import { getImageUrl } from '../../config/api.js';
 import CatalogPicker from '../catalogPicker/CatalogPicker.jsx';
 import { useCatalog } from '../catalogPicker/useCatalog.js';
 import avatar from '../../assets/icons/profileStockIco.png';
-import filterIcon from '../../assets/icons/filterIcon.svg';
 import './studentDirectory.css';
 
 const PAGE_SIZE = 12;
@@ -76,22 +75,7 @@ function StudentCard({ student }) {
     );
 }
 
-function FilterGroup({ title, options, selected, onChange, children }) {
-    return (
-        <fieldset className="studentDirectory__filterGroup">
-            <legend>{title}</legend>
-            {children}
-            <div className="studentDirectory__options">
-                {options.map(({ id, name }) => (
-                    <FilterChoice key={id} checked={selected.includes(id)}
-                        onChange={() => onChange(selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id])}>
-                        {name}
-                    </FilterChoice>
-                ))}
-            </div>
-        </fieldset>
-    );
-}
+
 
 export default function StudentDirectory() {
     const [filtersOpen, setFiltersOpen] = useState(() => window.innerWidth > 700);
@@ -195,39 +179,35 @@ export default function StudentDirectory() {
                 <h1>Студенты</h1>
             </header>
             <div className="studentDirectory__layout" data-filters-open={filtersOpen}>
-                <aside className="studentDirectory__filters">
-                    <details open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
-                        <summary className="ds-directory-filter-title" data-active={isFiltered || undefined}><img src={filterIcon} alt="" width={18} height={18} />Фильтры{active.length > 0 && ` · ${active.length}`}<span className="studentDirectory__chevron" aria-hidden="true" /></summary>
-                        <div className="studentDirectory__filterBody">
-                            <CatalogPicker id="student-directory-specialities" label="Специальность"
-                                placeholder="Поиск специальности" catalog={specialities} selected={filters.specialitiesIds}
-                                onChange={value => update('specialitiesIds', value)} />
-                            <CatalogPicker id="student-directory-skills" label="Навыки"
-                                placeholder="Поиск навыка" catalog={skills} selected={filters.skillsIds}
-                                onChange={value => update('skillsIds', value)} />
-                            <FilterGroup title="Курс" options={Object.entries(COURSES).map(([id, name]) => ({ id, name }))}
-                                selected={filters.course} onChange={value => update('course', value)} />
-                            <FilterGroup title="Город" options={cityLoading && !cityPage ? [] : cityData.rows} selected={filters.cityIds}
-                                onChange={value => update('cityIds', value)}>
-                                <TagSearch aria-label="Поиск города" placeholder="Поиск города" value={cityQuery}
-                                    onChange={event => { setCityQuery(event.target.value); setCityPage(0); }} />
-                                {cityLoading && <p role="status">Загружаем города…</p>}
-                                {cityError && <Button variant="ghost" className="studentDirectory__textButton" onClick={() => setCityRetry(value => value + 1)}>Повторить загрузку</Button>}
-                                {!cityLoading && !cityError && !cityData.rows.length && <p>Города не найдены</p>}
-                            </FilterGroup>
-                            {cityPage + 1 < cityData.totalPages && <Button variant="ghost" className="studentDirectory__textButton"
-                                disabled={cityLoading} onClick={() => setCityPage(value => value + 1)}>Ещё города</Button>}
-                            {isFiltered && <Button variant="ghost" className="studentDirectory__textButton" onClick={reset}>Сбросить фильтры</Button>}
-                            <Button className="studentDirectory__showResults" onClick={() => {
-                                setFiltersOpen(false);
-                                requestAnimationFrame(() => {
-                                    resultsHeading.current?.focus({ preventScroll: true });
-                                    resultsHeading.current?.scrollIntoView({ block: 'nearest' });
-                                });
-                            }}>К результатам</Button>
-                        </div>
-                    </details>
-                </aside>
+                <DirectoryFilters className="studentDirectory__filters" bodyClassName="studentDirectory__filterBody" open={filtersOpen} onToggle={setFiltersOpen}
+                    active={isFiltered} count={active.length}>
+                        <CatalogPicker id="student-directory-specialities" label="Специальность"
+                            placeholder="Поиск специальности" catalog={specialities} selected={filters.specialitiesIds}
+                            onChange={value => update('specialitiesIds', value)} />
+                        <CatalogPicker id="student-directory-skills" label="Навыки"
+                            placeholder="Поиск навыка" catalog={skills} selected={filters.skillsIds}
+                            onChange={value => update('skillsIds', value)} />
+                        <DirectoryFilterGroup title="Курс" options={Object.entries(COURSES).map(([id, name]) => ({ id, name }))}
+                            selected={filters.course} onChange={value => update('course', value)} />
+                        <DirectoryFilterGroup title="Город" options={cityLoading && !cityPage ? [] : cityData.rows} selected={filters.cityIds}
+                            onChange={value => update('cityIds', value)}>
+                            <TagSearch aria-label="Поиск города" placeholder="Поиск города" value={cityQuery}
+                                onChange={event => { setCityQuery(event.target.value); setCityPage(0); }} />
+                            {cityLoading && <p role="status">Загружаем города…</p>}
+                            {cityError && <Button variant="ghost" className="studentDirectory__textButton" onClick={() => setCityRetry(value => value + 1)}>Повторить загрузку</Button>}
+                            {!cityLoading && !cityError && !cityData.rows.length && <p>Города не найдены</p>}
+                        </DirectoryFilterGroup>
+                        {cityPage + 1 < cityData.totalPages && <Button variant="ghost" className="studentDirectory__textButton"
+                            disabled={cityLoading} onClick={() => setCityPage(value => value + 1)}>Ещё города</Button>}
+                        {isFiltered && <Button variant="ghost" className="studentDirectory__textButton" onClick={reset}>Сбросить фильтры</Button>}
+                        <Button className="studentDirectory__showResults" onClick={() => {
+                            setFiltersOpen(false);
+                            requestAnimationFrame(() => {
+                                resultsHeading.current?.focus({ preventScroll: true });
+                                resultsHeading.current?.scrollIntoView({ block: 'nearest' });
+                            });
+                        }}>К результатам</Button>
+                </DirectoryFilters>
 
                 <form className="studentDirectory__search ds-directory-search" onSubmit={event => {
                     event.preventDefault();

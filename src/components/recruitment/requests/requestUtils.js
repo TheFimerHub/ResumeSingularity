@@ -60,7 +60,7 @@ export const PAPERWORK_CHOICES = { SELF_EMPLOYED: 'Самозанятость / 
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 export const REQUEST_STATUS_META = {
-    DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'neutral' },
+    DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'draft' },
     OPEN: { label: REQUEST_STATUS.OPEN, tone: 'success' },
     CLOSED: { label: REQUEST_STATUS.CLOSED, tone: 'neutral', icon: 'close' },
 };

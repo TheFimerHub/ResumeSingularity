@@ -47,7 +47,7 @@ const photoError = (file) => {
     return '';
 };
 
-const RecruiterProfile = ({ profile, onSaved }) => {
+const RecruiterProfile = ({ profile, onSaved, onDirtyChange }) => {
     const [emailDialog, setEmailDialog] = useState(false);
     const [accountEmail, setAccountEmail] = useState(profile?.email || '');
     const [emailVerified, setEmailVerified] = useState(false);
@@ -233,6 +233,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         setPhotoPreview(url);
         return () => URL.revokeObjectURL(url);
     }, [photoFile]);
+
+    useEffect(() => {
+        onDirtyChange?.(dirty);
+        return () => onDirtyChange?.(false);
+    }, [dirty, onDirtyChange]);
 
     useEffect(() => {
         if (!dirty) return;

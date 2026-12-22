@@ -231,6 +231,14 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                 <fieldset className="requestWizard__body" disabled={Boolean(saving)} key={step}>
                     {step === 0 && (
                         <>
+                            {field('companyName', 'Название заявки', {
+                                required: titleRequired,
+                                maxLength: 255,
+                                placeholder: suggestedTitle || 'Например, Стажёр в продуктовую команду',
+                                help: titleRequired
+                                    ? 'Укажите название для заявки с любой специальностью.'
+                                    : 'Необязательно. По умолчанию — выбранные специальности через запятую.',
+                            })}
                             <div className="requestWizard__row">
                                 {field('studentCount', 'Сколько студентов нужно', { type: 'number', required: true, min: 1, step: 1,
                                     onStepValue: (value) => setField('studentCount', value),
@@ -247,14 +255,6 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                     anyLabel: 'Подходит любой город',
                                 })}
                             </div>
-                            {field('companyName', 'Название заявки', {
-                                required: titleRequired,
-                                maxLength: 255,
-                                placeholder: suggestedTitle || 'Например, Стажёр в продуктовую команду',
-                                help: titleRequired
-                                    ? 'Укажите название для заявки с любой специальностью.'
-                                    : 'Необязательно. По умолчанию — выбранные специальности через запятую.',
-                            })}
                         </>
                     )}
                     {step === 1 && (

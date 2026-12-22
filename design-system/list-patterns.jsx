@@ -101,6 +101,39 @@ export function FilterChoice({ children, ...props }) {
   );
 }
 
+
+export function DirectoryFilters({ className = '', bodyClassName = '', open, onToggle, active, count = 0, children }) {
+  return (
+    <aside className={`ds-directory-filters ${className}`}>
+      <details open={open} onToggle={event => onToggle(event.currentTarget.open)}>
+        <summary className="ds-directory-filter-title" data-active={active || undefined}>
+          <span className="ds-directory-filter-icon" aria-hidden="true" />
+          Фильтры{count > 0 && ` · ${count}`}
+          <span className="ds-directory-filter-chevron" aria-hidden="true" />
+        </summary>
+        <div className={`ds-directory-filter-body ${bodyClassName}`}>{children}</div>
+      </details>
+    </aside>
+  );
+}
+
+export function DirectoryFilterGroup({ title, options, selected, onChange, children }) {
+    return (
+        <fieldset className="ds-directory-filter-group">
+            <legend>{title}</legend>
+            {children}
+            <div className="ds-directory-filter-options">
+                {options.map(({ id, name }) => (
+                    <FilterChoice key={id} checked={selected.includes(id)}
+                        onChange={() => onChange(selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id])}>
+                        {name}
+                    </FilterChoice>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
 export function ActionMenu({ label, disabled, children }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -136,7 +169,7 @@ export function ActionMenu({ label, disabled, children }) {
       <Button ref={trigger} className="ds-action-menu-trigger" variant="ghost"
         aria-label={label} aria-expanded={open} aria-controls={id} disabled={disabled}
         onClick={() => setOpen((current) => !current)}>
-        <Icon name="request-menu" source="product" />
+        <Icon name="request-menu" source="product" size={16} />
       </Button>
       <div id={id} className="ds-action-menu-panel" hidden={!open}>{open && children(close)}</div>
     </div>

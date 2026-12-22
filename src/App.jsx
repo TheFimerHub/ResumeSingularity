@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation, useNavigationType, useParams, Navigate } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route, useLocation, useNavigationType, useParams, Navigate } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import EmbeddedLanding from './pages/EmbeddedLanding.jsx';
 import SessionProvider from './components/auth/SessionProvider.jsx';
@@ -170,14 +170,13 @@ const AppRoutes = () => {
   );
 };
 
+const router = createBrowserRouter([{
+  path: '*',
+  element: <SessionProvider><AppRoutes /></SessionProvider>,
+}], { basename: routerBasename });
+
 function App() {
-  return (
-    <Router basename={routerBasename}>
-        <SessionProvider>
-            <AppRoutes />
-        </SessionProvider>
-    </Router>
-  )
+  return <RouterProvider router={router} />;
 }
 
 export default App;

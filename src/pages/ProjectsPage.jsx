@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Choice, Tag } from '../../design-system/components.jsx';
-import { DirectorySearch, EmptyState, ListSort } from '../../design-system/list-patterns.jsx';
-import filterIcon from '../assets/icons/filterIcon.svg';
+import { Button, Card, Tag } from '../../design-system/components.jsx';
+import { DirectoryFilters, DirectoryFilterGroup, DirectorySearch, EmptyState, ListSort } from '../../design-system/list-patterns.jsx';
 import studentsIcon from '../assets/project-catalog/students.png';
 import titleIcon from '../assets/project-catalog/title.png';
 import { filterProjects } from '../services/projectsApi.js';
@@ -13,6 +12,7 @@ import {
 import { catalogSearchTerms, matchesCatalogSearch } from '../utils/catalogSearch.js';
 import { ProjectCategory } from './projectPresentation.jsx';
 import Header from '../components/header/Header.jsx';
+import { useSession } from '../components/auth/sessionContext.js';
 import { demoProjects } from './demoProjects.js';
 import './catalog.css';
 import './projects.css';
@@ -82,6 +82,7 @@ function ProjectCard({ project, city, tags, demo }) {
 }
 
 const ProjectsPage = ({ demo = false }) => {
+    const { role } = useSession();
     const [rows, setRows] = useState([]);
     const [query, setQuery] = useState('');
     const [sort, setSort] = useState('default');
@@ -175,42 +176,30 @@ const ProjectsPage = ({ demo = false }) => {
     }
 
     return (
-        <div className="catalog project-catalog" data-ds-theme data-role="employer">
+        <div className="catalog project-catalog" data-ds-theme data-role={role === 'STUDENT' ? 'student' : 'employer'}>
             <Header demoEmployer={demo} />
             <main className="project-catalog__main">
                 <h1 className="project-catalog__title">Проекты студентов <img src={titleIcon} width="40" height="39" alt="" /></h1>
-                <div className="project-catalog__layout" data-filters={groups.length > 0}>
-                    {groups.length > 0 && <aside className="project-catalog__filters">
-                        <details open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
-                            <summary className="ds-directory-filter-title" data-active={isFiltered || undefined}>
-                                <img src={filterIcon} width="18" height="18" alt="" />
-                                Фильтры{active.length > 0 && ` · ${active.length}`}
-                                <span className="project-catalog__chevron" aria-hidden="true" />
-                            </summary>
-                            <div className="project-catalog__filterBody">
-                                {groups.map(({ id, label, options }) => (
-                                    <fieldset key={id}>
-                                        <legend>{label}</legend>
-                                        {options.map((item) => (
-                                            <Choice key={item} checked={selected[id].includes(item)} onChange={() => toggleFilter(id, item)}>
-                                                <ProjectCategory>{item}</ProjectCategory>
-                                            </Choice>
-                                        ))}
-                                    </fieldset>
-                                ))}
-                                {isFiltered && <Button variant="ghost" onClick={resetFilters}>Сбросить фильтры</Button>}
-                                <Button className="project-catalog__showResults" onClick={() => {
-                                    setFiltersOpen(false);
-                                    requestAnimationFrame(focusResults);
-                                }}>К результатам</Button>
-                            </div>
-                        </details>
-                    </aside>}
+                <div className="project-catalog__layout" data-filters={groups.length > 0} data-filters-open={filtersOpen}>
+                    {groups.length > 0 && <DirectoryFilters className="project-catalog__filters"
+                        bodyClassName="project-catalog__filterBody" open={filtersOpen} onToggle={setFiltersOpen}
+                        active={isFiltered} count={active.length}>
+                            {groups.map(({ id, label, options }) => (
+                                <DirectoryFilterGroup key={id} title={label} selected={selected[id]}
+                                    options={options.map(item => ({ id: item, name: <ProjectCategory>{item}</ProjectCategory> }))}
+                                    onChange={values => setSelected(previous => ({ ...previous, [id]: values }))} />
+                            ))}
+                            {isFiltered && <Button variant="ghost" onClick={resetFilters}>Сбросить фильтры</Button>}
+                            <Button className="project-catalog__showResults" onClick={() => {
+                                setFiltersOpen(false);
+                                requestAnimationFrame(focusResults);
+                            }}>К результатам</Button>
+                    </DirectoryFilters>}
 
+                    <DirectorySearch className="project-catalog__search" label="Поиск проектов"
+                        placeholder="Поиск по имени, описанию или навыкам" value={query}
+                        onChange={setQuery} onSearch={focusResults} />
                     <section className="project-catalog__results" aria-labelledby="project-results-heading">
-                        <DirectorySearch className="project-catalog__search" label="Поиск проектов"
-                            placeholder="Поиск по имени, описанию или навыкам" value={query}
-                            onChange={setQuery} onSearch={focusResults} />
                         {active.length > 0 && (
                             <div className="project-catalog__active" aria-label="Выбранные фильтры">
                                 {active.map(({ group, item }) => (

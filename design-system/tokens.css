@@ -27,16 +27,20 @@
   --ds-pink-950: #49283f;
   --ds-red-250: #ff9693;
   --ds-red-950: #4a282a;
-  --ds-green-250: #a6e5b2;
-  --ds-green-950: #263c30;
+  --ds-green-250: #b8f2c5;
+  --ds-green-950: #294b36;
   --ds-amber-250: #ffd290;
   --ds-amber-950: #483724;
+  --ds-orange-250: #ffc899;
+  --ds-orange-950: #543923;
   --ds-brand-gradient: linear-gradient(90deg, #e95a57, #e53bcf, #3e8eff);
   /* Цветовые роли */
   --ds-surface-page: var(--ds-neutral-950);
   --ds-surface-panel: var(--ds-neutral-850);
+  --ds-tooltip-surface: #232323;
   --ds-surface-control: var(--ds-neutral-900);
   --ds-surface-card: linear-gradient(110deg, #202123, #252728);
+  --ds-surface-card-raised: linear-gradient(110deg, #292a2d, #303234);
   --ds-surface-card-closed: linear-gradient(110deg, #18191a, #1d1e20);
   --ds-surface-raised: var(--ds-neutral-800);
   --ds-surface-filled: var(--ds-neutral-800);
@@ -62,6 +66,8 @@
   --ds-success-surface: var(--ds-green-950);
   --ds-warning-text: var(--ds-amber-250);
   --ds-warning-surface: var(--ds-amber-950);
+  --ds-draft-text: var(--ds-orange-250);
+  --ds-draft-surface: var(--ds-orange-950);
   --ds-info-text: var(--ds-blue-200);
   --ds-info-surface: var(--ds-blue-950);
   --ds-glass-glint: rgb(255 255 255 / 27%);

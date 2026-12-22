@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Header from '../../header/Header.jsx';
 import { useSession } from '../../auth/sessionContext.js';
-import { Button, Chevron, MessageDialog } from '../../../../design-system/components.jsx';
+import { Button, Chevron, ConfirmDialog } from '../../../../design-system/components.jsx';
 import { EmptyState, ListTabs } from '../../../../design-system/list-patterns.jsx';
 import { Toast } from '../../../../design-system/toast.jsx';
 import { Icon } from '../../../../design-system/icons/index.jsx';
@@ -123,6 +123,7 @@ const RecruiterRequestsPage = () => {
     const [dictionaryWarning, setDictionaryWarning] = useState('');
     const [truncatedResponses, setTruncatedResponses] = useState(false);
     const [closingId, setClosingId] = useState(null);
+    const [closeTarget, setCloseTarget] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState('');
@@ -369,9 +370,15 @@ const RecruiterRequestsPage = () => {
         setResponseRequestFilter('');
     };
 
-    async function handleClose(request) {
+    function confirmClose(request) {
         if (!request?.id || request.status !== 'OPEN' || closingId) return;
-        if (!window.confirm('Закрыть набор по этой заявке?')) return;
+        setCloseTarget(request);
+    }
+
+    async function handleClose() {
+        const request = closeTarget;
+        if (!request?.id || request.status !== 'OPEN' || closingId) return;
+        setCloseTarget(null);
         setClosingId(String(request.id));
         try {
             await closeRecruitmentRequest(request.id);
@@ -470,7 +477,7 @@ const RecruiterRequestsPage = () => {
                         newResponsesCount={requestStats[String(request.id)]?.pendingOpen}
                         responsesState={responseStates[String(request.id)]}
                         onOpenResponses={handleOpenResponses}
-                        onClose={handleClose}
+                        onClose={confirmClose}
                         onDelete={confirmDelete}
                         closing={closingId === String(request.id)}
                     />
@@ -481,8 +488,8 @@ const RecruiterRequestsPage = () => {
 
     const inbox = <Icon name="request-inbox" source="product" size={24} />;
     const newResponseCount = Object.values(requestStats).reduce((sum, stats) => sum + stats.pendingOpen, 0);
-    const requestsCountLabel = loading || loadError ? 'Заявки' : `Заявки (${requestTotal})`;
-    const responsesCountLabel = loading || loadError
+    const requestsCountLabel = loading || loadError || requestTotal === 0 ? 'Заявки' : `Заявки (${requestTotal})`;
+    const responsesCountLabel = loading || loadError || responses.length === 0
         ? 'Все отклики'
         : `Все отклики (${truncatedResponses || responseErrorCount > 0 ? '≥ ' : ''}${responses.length})`;
 
@@ -501,7 +508,7 @@ const RecruiterRequestsPage = () => {
                     onChange={handleTabChange}
                     items={[
                         { id: 'requests', label: requestsCountLabel },
-                        { id: 'responses', label: responsesCountLabel, icon: inbox, count: newResponseCount, countPrefix: '+' },
+                        { id: 'responses', label: responsesCountLabel, icon: <Icon name="users" size={24} />, count: newResponseCount, countPrefix: '+' },
                     ]}
                 />
 
@@ -629,14 +636,14 @@ const RecruiterRequestsPage = () => {
                 Создать заявку
             </Button>
             <Toast notification={notification} onDismiss={dismissToast} />
-            <MessageDialog open={Boolean(deleteTarget)} title="Удалить заявку?"
+            <ConfirmDialog open={Boolean(closeTarget)} title="Закрыть заявку?"
+                description={closeTarget && `Закрыть набор по заявке «${requestTitle(closeTarget, specialities)}»?`}
+                onDismiss={() => setCloseTarget(null)} onConfirm={handleClose} confirmLabel="Закрыть заявку" />
+            <ConfirmDialog open={Boolean(deleteTarget)} title="Удалить заявку?"
                 description={deleteTarget && `Заявка «${requestTitle(deleteTarget, specialities)}» исчезнет из списка. Восстановить её из кабинета нельзя.`}
-                onDismiss={() => setDeleteTarget(null)} dismissLabel="Отмена" dismissDisabled={deleting}
-                content={deleteError && <p className="ds-message-dialog__error" role="alert">{deleteError}</p>}>
-                <Button variant="danger" busy={deleting} onClick={handleDelete}>
-                    {deleting ? 'Удаляем…' : 'Удалить заявку'}
-                </Button>
-            </MessageDialog>
+                onDismiss={() => setDeleteTarget(null)} onConfirm={handleDelete} danger busy={deleting}
+                confirmLabel={deleting ? 'Удаляем…' : 'Удалить заявку'}
+                content={deleteError && <p className="ds-message-dialog__error" role="alert">{deleteError}</p>} />
         </div>
     );
 };

@@ -34,6 +34,7 @@ const Header = ({
     activeNavId: activeNavIdProp,
     onNavChange,
     onAvatarClick,
+    onLogoutRequest,
     avatarSrc,
 }) => {
     const navigate = useNavigate();
@@ -269,6 +270,10 @@ const Header = ({
         }
 
         if (actionId === 'logout') {
+            if (onLogoutRequest) {
+                onLogoutRequest();
+                return;
+            }
             try {
                 await logoutServer();
             } finally {

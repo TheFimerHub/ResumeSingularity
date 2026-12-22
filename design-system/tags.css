@@ -15,6 +15,7 @@ button.ds-tag:hover { background: var(--ds-surface-hover); }
 .ds-tag:is(.ds-tag--selected, [aria-pressed="true"]):hover { --glass-tint: color-mix(in srgb, var(--ds-accent-subtle), var(--ds-accent-solid) 15%); }
 .ds-status--success { --glass-tint: var(--ds-success-surface); --glass-text: var(--ds-success-text); }
 .ds-status--warning { --glass-tint: var(--ds-warning-surface); --glass-text: var(--ds-warning-text); }
+.ds-status--draft { --glass-tint: var(--ds-draft-surface); --glass-text: var(--ds-draft-text); }
 .ds-status--error { --glass-tint: var(--ds-error-surface); --glass-text: var(--ds-error-text); }
 .ds-status--info { --glass-tint: var(--ds-info-surface); --glass-text: var(--ds-info-text); }
 
