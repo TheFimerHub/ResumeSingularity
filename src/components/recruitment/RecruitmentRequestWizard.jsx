@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { COOPERATION_FORMAT, ENGAGEMENT, WEEKLY_LOAD, namesById } from '../../pages/catalogFormat.js';
+import { COOPERATION_FORMAT, WEEKLY_LOAD, namesById } from '../../pages/catalogFormat.js';
 import { listCatalogCities } from '../../services/recruitmentApi.js';
 import { getAllSkills, getAllSpecialities } from '../../services/studentApi.js';
 import { emptyRequestForm, getRecruitmentFormErrors } from '../../utils/recruitmentForm.js';
@@ -125,7 +125,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
     function setField(name, value) {
         setForm((previous) => ({
             ...previous, [name]: value,
-            ...(!editing && name === 'weeklyLoad' ? { engagement: value ? (value === 'H40_PLUS' ? 'FULL_TIME' : 'PART_TIME') : '' } : {}),
+            ...(name === 'weeklyLoad' ? { engagement: value ? (value === 'H40_PLUS' ? 'FULL_TIME' : 'PART_TIME') : '' } : {}),
         }));
         if (notification) dismissToast();
     }
@@ -147,7 +147,10 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
         setSaving(mode);
         dismissToast();
         try {
-            await onSave(effectiveForm, mode);
+            await onSave({
+                ...effectiveForm,
+                companyName: String(effectiveForm.companyName ?? '').trim() || suggestedTitle,
+            }, mode);
         } catch (error) {
             setNotification({
                 message: error?.message || (draft ? 'Не удалось сохранить черновик' : editingPublished ? 'Не удалось сохранить заявку' : 'Не удалось опубликовать заявку'),
@@ -280,8 +283,8 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                                 </Choice>
                                 <div className="requestWizard__salary" data-inactive={!form.paid || undefined}>
                                     {field('salary', 'Зарплата, ₽/мес', {
-                                        inputMode: 'numeric', autoComplete: 'off', placeholder: '20 000',
-                                        help: 'Укажите сумму в рублях. Если она обсуждается, оставьте поле пустым.',
+                                        required: form.paid, inputMode: 'numeric', autoComplete: 'off', placeholder: '20 000',
+                                        help: 'Укажите сумму в рублях за месяц.',
                                         onFocus: () => { if (!form.paid) setField('paid', true); },
                                     })}
                                 </div>
@@ -289,7 +292,6 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                             <RadioFields label="Нагрузка в неделю" name="weeklyLoad" value={form.weeklyLoad}
                                 options={[['', 'Не выбрано'], ...Object.entries(WEEKLY_LOAD)]}
                                 onChange={(value) => setField('weeklyLoad', value)} />
-                            {editing && field('engagement', 'Занятость', { options: ENGAGEMENT })}
                             <RadioFields id={fieldId('paperwork')} label="Оформление сотрудничества" name="paperwork" value={form.paperwork}
                                 required error={errorFor('paperwork')}
                                 options={Object.entries(PAPERWORK_CHOICES)}

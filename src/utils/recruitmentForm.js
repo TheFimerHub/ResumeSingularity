@@ -36,9 +36,12 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
-const parseSalary = (value) => {
+const parseSalary = (value, { required = false } = {}) => {
     const text = String(value ?? '').trim();
-    if (!text) return null;
+    if (!text) {
+        if (required) throw new Error('Укажите зарплату');
+        return null;
+    }
     const amount = Number(text);
     if (!Number.isSafeInteger(amount) || amount < 0) {
         throw new Error('Зарплата — целое число от 0');
@@ -63,7 +66,7 @@ export function getRecruitmentFormErrors(form, { draft = false } = {}) {
 
     if (form.paid) {
         try {
-            parseSalary(form.salary);
+            parseSalary(form.salary, { required: !draft });
         } catch (error) {
             errors.salary = error.message;
         }
@@ -155,7 +158,7 @@ function buildPayload(source, { draft }) {
 
     const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
     // Сервер хранит зарплату только при paid=true, поэтому в остальных случаях поле не отправляем.
-    const salary = paid ? parseSalary(source.salary) : null;
+    const salary = paid ? parseSalary(source.salary, { required: !draft }) : null;
 
     if (!draft) {
         if (!tasks || !qualificationRequirements || !workConditions) {

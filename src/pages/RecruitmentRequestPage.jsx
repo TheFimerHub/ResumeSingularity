@@ -505,10 +505,10 @@ const RecruitmentRequestPage = () => {
     const actions = canEdit && (
         <div className="requestDetail__actions">
             <Button variant={draft ? 'secondary' : 'primary'} disabled={saving || loading} onClick={() => openEditor()}>
-                <Icon name="edit" source="product" size={16} />Редактировать
+                <Icon name="edit" source="product" size={16} inheritColor />Редактировать
             </Button>
             {draft && <Button disabled={saving || loading} onClick={() => openEditor('publish')}>Опубликовать</Button>}
-            {open && <Button variant="secondary" disabled={saving || loading} onClick={handleClose}>Закрыть</Button>}
+            {open && <Button variant="danger" disabled={saving || loading} onClick={handleClose}>Закрыть заявку</Button>}
         </div>
     );
 

@@ -1,7 +1,13 @@
 import { lineIcons, productIcons } from './catalog.js';
 
-export function Icon({ name, source = 'new', size = 20, className, strokeWidth = name === 'users' ? 1.5 : 1.7 }) {
+export function Icon({ name, source = 'new', size = 20, className, inheritColor = false, strokeWidth = name === 'users' ? 1.5 : 1.7 }) {
   if (source === 'product') {
+    if (inheritColor) {
+      return <span className={className} aria-hidden="true" style={{
+        display: 'inline-block', flex: 'none', width: size, height: size,
+        backgroundColor: 'currentColor', mask: `url("${productIcons[name]}") center / contain no-repeat`,
+      }} />;
+    }
     return <img className={className} src={productIcons[name]} width={size} height={size} alt="" />;
   }
 

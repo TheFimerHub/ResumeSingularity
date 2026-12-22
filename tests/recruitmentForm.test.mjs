@@ -4,6 +4,7 @@ import {
     draftPayloadFromForm,
     emptyRequestForm,
     formFromRequest,
+    getRecruitmentFormErrors,
     payloadFromForm,
 } from '../src/utils/recruitmentForm.js';
 
@@ -72,6 +73,16 @@ test('13. зарплата не отправляется без оплаты и 
         () => payloadFromForm({ ...fullForm(), salary: '-1' }),
         /Зарплата — целое число от 0/,
     );
+});
+
+test('зарплата обязательна при публикации заявки с оплатой, черновик может быть неполным', () => {
+    const form = { ...fullForm(), paid: true, salary: '' };
+    assert.equal(getRecruitmentFormErrors(form).salary, 'Укажите зарплату');
+    assert.throws(() => payloadFromForm(form), /Укажите зарплату/);
+    assert.equal(getRecruitmentFormErrors(form, { draft: true }).salary, undefined);
+    assert.equal(draftPayloadFromForm(form).salary, null);
+    assert.equal(payloadFromForm({ ...form, salary: '20000' }).salary, 20000);
+    assert.equal(payloadFromForm({ ...form, paid: false }).salary, null);
 });
 
 test('14. форма заявки восстанавливает новые поля из DTO', () => {
