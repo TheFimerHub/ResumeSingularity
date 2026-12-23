@@ -36,6 +36,10 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
+export function readRecruitmentTitle(request) {
+    return optionalText(request?.title) || optionalText(request?.companyName) || '';
+}
+
 const parseSalary = (value, { required = false } = {}) => {
     const text = String(value ?? '').trim();
     if (!text) {
@@ -83,7 +87,7 @@ export function getRecruitmentFormErrors(form, { draft = false } = {}) {
 
 export function emptyRequestForm() {
     return {
-        companyName: '',
+        title: '',
         tasks: '',
         qualificationRequirements: '',
         workConditions: '',
@@ -112,7 +116,7 @@ export function formFromRequest(row) {
 
     const count = Number(row?.studentCount);
     return {
-        companyName: row?.companyName ?? '',
+        title: readRecruitmentTitle(row),
         tasks: row?.tasks ?? '',
         qualificationRequirements: row?.qualificationRequirements ?? '',
         workConditions: row?.workConditions ?? '',
@@ -182,7 +186,7 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
-        companyName: optionalText(source.companyName),
+        title: optionalText(source.title),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,
         workConditions: workConditions || null,

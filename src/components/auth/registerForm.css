@@ -477,6 +477,37 @@
     background: rgba(255, 255, 255, 0.06);
 }
 
+.registerForm__textAction {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    margin: 2px 4px 0;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.registerForm__textAction:hover:not(:disabled) {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.registerForm__textAction:focus-visible {
+    color: #fff;
+    outline: 2px solid #ffb8e5;
+    outline-offset: 2px;
+}
+
+.registerForm__textAction:disabled { opacity: 0.55; cursor: not-allowed; }
+
 .registerForm__messageSlot {
     position: absolute;
     left: 50%;

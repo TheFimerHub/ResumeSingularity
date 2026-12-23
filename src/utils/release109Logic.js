@@ -35,6 +35,10 @@ export function resolveOwnResponse({ responses, responsesLoaded, cardReady, card
     return { state: response ? 'found' : 'none', response };
 }
 
+export function canDecideRecruitmentResponses(requestStatus) {
+    return requestStatus === 'OPEN' || requestStatus === 'CLOSED';
+}
+
 const MERGEABLE_AUTH_FIELDS = Object.freeze([
     'id',
     'username',

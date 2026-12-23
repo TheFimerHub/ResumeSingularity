@@ -2,7 +2,7 @@ import { Icon } from './icons/index.jsx';
 import { ListCard } from './list-patterns.jsx';
 import './offer-card.css';
 
-export function OfferCard({ title, format, formatTone, salary, description, specialities, location, workload, places, ...linkProps }) {
+export function OfferCard({ title, company, format, formatTone, salary, description, specialities, location, workload, places, ...linkProps }) {
   const subtitle = specialities?.trim();
   return (
     <ListCard className="ds-offer-card" {...linkProps}>
@@ -11,6 +11,7 @@ export function OfferCard({ title, format, formatTone, salary, description, spec
         {salary && <span className="ds-offer-card__salary">{salary}</span>}
       </div>
       <h3>{title}</h3>
+      {company && <p className="ds-offer-card__company">{company}</p>}
       {description && <p className="ds-offer-card__description">{description}</p>}
       {subtitle && subtitle !== title.trim() && <p className="ds-offer-card__specialities">{subtitle}</p>}
       <div className="ds-offer-card__footer">

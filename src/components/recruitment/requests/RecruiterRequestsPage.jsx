@@ -18,6 +18,8 @@ import {
 } from './requestUtils.js';
 import { getAllSpecialities } from '../../../services/studentApi.js';
 import { readRequestActivity, recordRequestActivity } from '../../../utils/requestActivity.js';
+import { parseApiTimestamp } from '../../../utils/apiTimestamp.js';
+import { canDecideRecruitmentResponses } from '../../../utils/release109Logic.js';
 import {
     acceptRecruitmentResponse,
     closeRecruitmentRequest,
@@ -253,7 +255,7 @@ const RecruiterRequestsPage = () => {
                 needed: Number(request.studentCount) || 0,
                 total: 0,
                 accepted: 0,
-                pendingOpen: 0,
+                pendingDecision: 0,
             };
         });
         responses.forEach((response) => {
@@ -261,7 +263,7 @@ const RecruiterRequestsPage = () => {
             if (!item) return;
             item.total += 1;
             if (response.status === 'ACCEPTED') item.accepted += 1;
-            if (response.status === 'PENDING' && response.request?.status === 'OPEN') item.pendingOpen += 1;
+            if (response.status === 'PENDING' && canDecideRecruitmentResponses(response.request?.status)) item.pendingDecision += 1;
         });
         return stats;
     }, [requests, responses]);
@@ -292,7 +294,7 @@ const RecruiterRequestsPage = () => {
             for (const response of responses) {
                 const key = String(response.requestId);
                 const latest = Math.max(responseActivity.get(key) ?? 0, sortResponseDate(response),
-                    parseDate(response.updatedAt)?.getTime() ?? 0);
+                    parseApiTimestamp(response.updatedAt)?.getTime() ?? 0);
                 responseActivity.set(key, latest);
             }
             const now = Date.now();
@@ -301,9 +303,9 @@ const RecruiterRequestsPage = () => {
                 return [request.id, Math.max(
                     readRequestActivity(me?.id, request.id),
                     responseActivity.get(String(request.id)) ?? 0,
-                    parseDate(request.updatedAt)?.getTime() ?? 0,
-                    parseDate(request.createdAt)?.getTime() ?? 0,
-                    parseDate(request.closedAt)?.getTime() ?? 0,
+                    parseApiTimestamp(request.updatedAt)?.getTime() ?? 0,
+                    parseApiTimestamp(request.createdAt)?.getTime() ?? 0,
+                    parseApiTimestamp(request.closedAt)?.getTime() ?? 0,
                     request.status !== 'DRAFT' && published <= now ? published : 0,
                 )];
             }));
@@ -434,7 +436,7 @@ const RecruiterRequestsPage = () => {
 
     async function handleDecision(response, accept) {
         if (busyResponse || !response || response.id == null || response.requestId == null) return;
-        if (response.status !== 'PENDING' || response.request?.status !== 'OPEN') return;
+        if (response.status !== 'PENDING' || !canDecideRecruitmentResponses(response.request?.status)) return;
 
         const stats = requestStats[String(response.requestId)];
         if (accept && stats && stats.needed > 0 && stats.accepted >= stats.needed) {
@@ -474,7 +476,7 @@ const RecruiterRequestsPage = () => {
                         specialities={specialities}
                         cities={cities}
                         responsesCount={responseCounts[String(request.id)] || 0}
-                        newResponsesCount={requestStats[String(request.id)]?.pendingOpen}
+                        newResponsesCount={requestStats[String(request.id)]?.pendingDecision}
                         responsesState={responseStates[String(request.id)]}
                         onOpenResponses={handleOpenResponses}
                         onClose={confirmClose}
@@ -487,7 +489,7 @@ const RecruiterRequestsPage = () => {
     }
 
     const inbox = <Icon name="request-inbox" source="product" size={24} />;
-    const newResponseCount = Object.values(requestStats).reduce((sum, stats) => sum + stats.pendingOpen, 0);
+    const newResponseCount = Object.values(requestStats).reduce((sum, stats) => sum + stats.pendingDecision, 0);
     const requestsCountLabel = loading || loadError || requestTotal === 0 ? 'Заявки' : `Заявки (${requestTotal})`;
     const responsesCountLabel = loading || loadError || responses.length === 0
         ? 'Все отклики'
@@ -637,7 +639,7 @@ const RecruiterRequestsPage = () => {
             </Button>
             <Toast notification={notification} onDismiss={dismissToast} />
             <ConfirmDialog open={Boolean(closeTarget)} title="Закрыть заявку?"
-                description={closeTarget && `Закрыть набор по заявке «${requestTitle(closeTarget, specialities)}»?`}
+                description={closeTarget && `Закрыть набор по заявке «${requestTitle(closeTarget, specialities)}»? Новые отклики принимать не будем, уже полученные можно обработать.`}
                 onDismiss={() => setCloseTarget(null)} onConfirm={handleClose} confirmLabel="Закрыть заявку" />
             <ConfirmDialog open={Boolean(deleteTarget)} title="Удалить заявку?"
                 description={deleteTarget && `Заявка «${requestTitle(deleteTarget, specialities)}» исчезнет из списка. Восстановить её из кабинета нельзя.`}

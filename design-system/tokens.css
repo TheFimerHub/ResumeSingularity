@@ -45,6 +45,7 @@
   --ds-surface-raised: var(--ds-neutral-800);
   --ds-surface-filled: var(--ds-neutral-800);
   --ds-surface-disabled: var(--ds-neutral-900);
+  --ds-surface-field-disabled: #2b2c2f;
   --ds-surface-hover: var(--ds-neutral-700);
   --ds-border-subtle: var(--ds-neutral-700);
   --ds-border-control: var(--ds-neutral-500);

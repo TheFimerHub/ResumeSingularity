@@ -111,17 +111,17 @@ const RecruitmentRequestForm = ({
                         <div className="requestForm__fields">
                             <div className="requestForm__row requestForm__row--primary">
                                 <div className="requestForm__field">
-                                    <label className="requestForm__label" htmlFor={fieldId('company')}>
-                                        Название компании
-                                        <span className="requestForm__optional"> (если заполняет администратор)</span>
+                                    <label className="requestForm__label" htmlFor={fieldId('title')}>
+                                        Название заявки
+                                        <span className="requestForm__optional"> (необязательно)</span>
                                     </label>
                                     <input
-                                        id={fieldId('company')}
+                                        id={fieldId('title')}
                                         type="text"
                                         maxLength={255}
                                         disabled={disabled}
-                                        value={form.companyName ?? ''}
-                                        onChange={(event) => set({ companyName: event.target.value })}
+                                        value={form.title ?? ''}
+                                        onChange={(event) => set({ title: event.target.value })}
                                     />
                                 </div>
                                 {selectField('cooperationFormat', 'Формат сотрудничества', COOPERATION_FORMAT)}

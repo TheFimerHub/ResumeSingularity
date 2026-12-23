@@ -90,7 +90,10 @@ function FieldsDemo() {
         <Field label="Фокус" data-preview="focus" />
         <Field label="Ошибка" type="email" defaultValue="anna@" error="Введите корректный адрес" />
         <Field label="Только чтение" type="email" value="anna@example.com" readOnly />
-        <Field label="Недоступно" hint="Откроется после подтверждения профиля" disabled />
+        <Field label="Почта аккаунта" type="email" value="anna@example.com" readOnly hint="Используется для входа"
+          action={<Button variant="secondary">Изменить</Button>} />
+        <Field label="Недоступно" placeholder="Должность" disabled />
+        <Field label="Пароль" type="password" passwordToggle defaultValue="example-password" autoComplete="new-password" />
         <Field label="Telegram" prefix="@" hint="Имя пользователя без @" />
         <Field label="Задачи" rows={3} placeholder="Опишите задачи" required />
         <Field label="Сколько студентов нужно" type="number" min={1} step={1} value={studentCount}
@@ -150,6 +153,8 @@ function ChoicesDemo() {
       </div>
       <RadioFields label="Оформление" name="contract-fields" value={contract} onChange={setContract}
         options={[['labor', 'Трудовой договор'], ['self-employed', 'Самозанятость / ИП'], ['other', 'Другое']]} />
+      <RadioFields label="Предпочтительный способ связи" name="disabled-contact-demo" value="" disabled
+        options={[["phone", "Телефон"], ["email", "Почта"], ["telegram", "Телеграм"]]} />
       <Stepper steps={steps} current={step} onChange={setStep} />
     </Panel>
   );

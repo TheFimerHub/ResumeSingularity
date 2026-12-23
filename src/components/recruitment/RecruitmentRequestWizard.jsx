@@ -17,7 +17,7 @@ const STEPS = [
         label: 'Кого ищем',
         title: 'Кого вы ищете',
         description: 'Укажите, сколько студентов нужно, какие специальности и города подходят.',
-        fields: ['studentCount', 'cooperationFormat', 'specialityIds', 'cityIds', 'companyName'],
+        fields: ['studentCount', 'cooperationFormat', 'specialityIds', 'cityIds', 'title'],
     },
     {
         label: 'Задачи',
@@ -84,7 +84,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
     if (!editingPublished && !Object.hasOwn(COOPERATION_FORMAT, form.cooperationFormat)) {
         errors.cooperationFormat = 'Выберите формат сотрудничества';
     }
-    if (titleRequired && !form.companyName.trim()) errors.companyName = 'Введите название заявки';
+    if (titleRequired && !form.title.trim()) errors.title = 'Введите название заявки';
     if (publicationMode === 'scheduled' && (!editingPublished || form.publishedFrom !== initialForm.publishedFrom)) {
         if (!form.publishedFrom || new Date(form.publishedFrom) <= new Date()) {
             errors.publishedFrom = 'Укажите дату и время в будущем';
@@ -149,7 +149,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
         try {
             await onSave({
                 ...effectiveForm,
-                companyName: String(effectiveForm.companyName ?? '').trim() || suggestedTitle,
+                title: String(effectiveForm.title ?? '').trim() || suggestedTitle,
             }, mode);
         } catch (error) {
             setNotification({
@@ -234,7 +234,7 @@ export default function RecruitmentRequestWizard({ onSave, onCancel, initialForm
                 <fieldset className="requestWizard__body" disabled={Boolean(saving)} key={step}>
                     {step === 0 && (
                         <>
-                            {field('companyName', 'Название заявки', {
+                            {field('title', 'Название заявки', {
                                 required: titleRequired,
                                 maxLength: 255,
                                 placeholder: suggestedTitle || 'Например, Стажёр в продуктовую команду',

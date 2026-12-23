@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { formatResponseDate, parseApiTimestamp } from '../src/utils/apiTimestamp.js';
 import assert from 'node:assert/strict';
 import {
     draftPayloadFromForm,
@@ -6,11 +7,12 @@ import {
     formFromRequest,
     getRecruitmentFormErrors,
     payloadFromForm,
+    readRecruitmentTitle,
 } from '../src/utils/recruitmentForm.js';
 
 const fullForm = () => ({
     ...emptyRequestForm(),
-    companyName: 'ООО Тест',
+    title: 'Стажёр аналитик',
     tasks: 'Разобраться с отчётностью',
     qualificationRequirements: 'Excel',
     workConditions: 'Гибрид',
@@ -53,7 +55,8 @@ test('12. черновик и публикация отправляют подт
     const payload = payloadFromForm(form);
     const draft = draftPayloadFromForm(form);
 
-    assert.equal(payload.companyName, 'ООО Тест');
+    assert.equal(payload.title, 'Стажёр аналитик');
+    assert.equal(Object.hasOwn(payload, 'companyName'), false);
     assert.equal(payload.studentCount, 2);
     assert.deepEqual(payload.skillIds, [3, 4]);
     assert.equal(payload.paid, true);
@@ -88,7 +91,7 @@ test('зарплата обязательна при публикации зая
 test('14. форма заявки восстанавливает новые поля из DTO', () => {
     const row = {
         id: 'request-1',
-        companyName: 'ООО Тест',
+        title: 'Стажёр аналитик',
         tasks: 'Задачи',
         qualificationRequirements: 'Требования',
         workConditions: 'Условия',
@@ -106,7 +109,7 @@ test('14. форма заявки восстанавливает новые по
     };
 
     const form = formFromRequest(row);
-    assert.equal(form.companyName, 'ООО Тест');
+    assert.equal(form.title, 'Стажёр аналитик');
     assert.equal(form.paid, true);
     assert.equal(form.salary, '90000');
     assert.deepEqual(form.skillIds, [3, 4]);
@@ -116,13 +119,14 @@ test('14. форма заявки восстанавливает новые по
     assert.equal(form.publishedFrom, '2026-12-01T09:00');
 });
 
-test('название заявки сохраняется в companyName и восстанавливается из ответа API', () => {
+test('название заявки сохраняется в title и восстанавливается из ответа API', () => {
     const title = 'Стажёр в продуктовую команду';
     for (const serialize of [draftPayloadFromForm, payloadFromForm]) {
-        const payload = serialize({ ...fullForm(), companyName: `  ${title}  ` });
-        assert.equal(payload.companyName, title);
-        assert.equal(Object.hasOwn(payload, 'title'), false);
-        assert.equal(formFromRequest(payload).companyName, title);
+        const payload = serialize({ ...fullForm(), title: `  ${title}  ` });
+        assert.equal(payload.title, title);
+        assert.equal(Object.hasOwn(payload, 'companyName'), false);
+        assert.equal(Object.hasOwn(payload, 'recruiterCompanyName'), false);
+        assert.equal(formFromRequest(payload).title, title);
     }
 });
 
@@ -135,4 +139,41 @@ test('15. некорректное окно публикации отклоня�
         }),
         /Начало публикации позже её конца/,
     );
+});
+
+test('название из нового DTO имеет приоритет, старые записи читаются через companyName', () => {
+    const row = { title: '  Новое название  ', companyName: 'Старое название', recruiterCompanyName: 'Компания работодателя' };
+    assert.equal(readRecruitmentTitle(row), 'Новое название');
+    assert.equal(formFromRequest(row).title, 'Новое название');
+    for (const title of [undefined, null, '', '  ']) {
+        assert.equal(formFromRequest({ ...row, title }).title, 'Старое название');
+    }
+    assert.equal(readRecruitmentTitle({ recruiterCompanyName: 'Компания работодателя' }), '');
+    const edited = { ...formFromRequest({ companyName: 'Старое название' }), title: 'Изменённая заявка' };
+    assert.equal(draftPayloadFromForm(edited).title, 'Изменённая заявка');
+    assert.equal(draftPayloadFromForm({ ...edited, title: '' }).title, null);
+});
+
+test('время события API без зоны считается UTC, явное смещение сохраняется', () => {
+    const expected = '2026-12-22T19:36:58.510Z';
+    for (const value of ['2026-12-22T19:36:58.510825', '2026-12-22T19:36:58.510Z', '2026-12-22T22:36:58.510+03:00']) {
+        assert.equal(parseApiTimestamp(value).toISOString(), expected);
+    }
+    assert.equal(parseApiTimestamp('2026-12-22T19:36').toISOString(), '2026-12-22T19:36:00.000Z');
+    assert.equal(parseApiTimestamp('invalid'), null);
+    assert.equal(parseApiTimestamp(null), null);
+});
+
+test('время отклика отображается в часовом поясе устройства, включая переход суток', () => {
+    const originalZone = process.env.TZ;
+    try {
+        const timestamp = '2026-12-22T19:36:58.510825';
+        for (const [zone, expected] of [['UTC', '22 дек, 19:36'], ['Europe/Moscow', '22 дек, 22:36'], ['Europe/Samara', '22 дек, 23:36'], ['Asia/Yekaterinburg', '23 дек, 00:36']]) {
+            process.env.TZ = zone;
+            assert.equal(formatResponseDate(timestamp), expected);
+        }
+    } finally {
+        if (originalZone === undefined) delete process.env.TZ;
+        else process.env.TZ = originalZone;
+    }
 });

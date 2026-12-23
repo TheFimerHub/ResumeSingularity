@@ -11,7 +11,6 @@ import {
     REGISTRATION_PENDING_ROLE_KEY,
     REGISTRATION_USERNAME_KEY,
 } from '../services/authApi.js';
-import { getRecruiterMe } from '../services/getApi.js';
 import { resolveStudentOnboarding, STUDENT_STAGE } from '../services/studentOnboardingApi.js';
 import { useSession } from '../components/auth/sessionContext.js';
 import SessionFeedback from '../components/auth/SessionFeedback.jsx';
@@ -60,11 +59,7 @@ const Auth = () => {
 
         const resolveDestination = async () => {
             if (isRecruiterConfirmation) {
-                let email = String(me.email || '').trim();
-                if (!email) {
-                    const card = await getRecruiterMe().catch(() => null);
-                    email = String(card?.email || '').trim();
-                }
+                const email = String(me.email || '').trim();
                 if (cancelled) return;
 
                 sessionStorage.setItem(EMAIL_CONFIRMATION_PENDING_KEY, '1');
@@ -175,6 +170,7 @@ const Auth = () => {
                 key="student"
                 role="student"
                 onBack={goToRegister}
+                onExit={goToLogin}
                 onSuccess={handleRegisterSuccess}
             />
         );
@@ -186,6 +182,7 @@ const Auth = () => {
                 key="recruiter"
                 role="recruiter"
                 onBack={goToRegister}
+                onExit={goToLogin}
                 onSuccess={handleRegisterSuccess}
             />
         );

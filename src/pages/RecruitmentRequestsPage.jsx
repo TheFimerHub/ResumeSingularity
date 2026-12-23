@@ -45,7 +45,7 @@ function StudentOfferCard({ offer, title, cities, specialities }) {
 
     return (
         <OfferCard as={Link} to={`/recruitment-requests/${encodeURIComponent(String(offer.id))}`}
-            title={title} format={COOPERATION_FORMAT[offer.cooperationFormat]} formatTone={FORMAT_TONES[offer.cooperationFormat]}
+            title={title} company={offer.recruiterCompanyName?.trim()} format={COOPERATION_FORMAT[offer.cooperationFormat]} formatTone={FORMAT_TONES[offer.cooperationFormat]}
             salary={salary} description={offer.tasks?.trim()} specialities={specialities === '—' ? undefined : specialities}
             location={cities === '—' ? undefined : cities} workload={WEEKLY_LOAD[offer.weeklyLoad]} places={studentsText(offer)} />
     );
@@ -91,7 +91,7 @@ function StudentRequestsPage() {
         const specialityNames = namesById(offer.specialityIds, specialities.items);
         const cityNames = namesById(offer.cityIds, cities.items);
         if (searchTerms.length && !matchesCatalogSearch(searchTerms, [
-            title, offer.tasks, offer.qualificationRequirements, offer.workConditions, offer.extraInfo, offer.scheduleNote,
+            title, offer.recruiterCompanyName, offer.tasks, offer.qualificationRequirements, offer.workConditions, offer.extraInfo, offer.scheduleNote,
             specialityNames, cityNames, COOPERATION_FORMAT[offer.cooperationFormat], namesById(offer.skillIds, skills.items),
         ])) return [];
         return [{ offer, title, specialities: specialityNames, cities: cityNames }];
@@ -134,7 +134,7 @@ function StudentRequestsPage() {
                         }}>К результатам</Button>
                     </DirectoryFilters>
                     <DirectorySearch className="studentDirectory__search" label="Поиск предложений"
-                        placeholder="Поиск по названию, описанию или навыкам" value={search} onChange={setSearch}
+                        placeholder="Поиск по названию, компании, описанию или навыкам" value={search} onChange={setSearch}
                         onSearch={value => { setQuery(value); setPage(0); }} />
                     <section className="studentDirectory__results" aria-labelledby="student-offers-results">
                         <div className="studentDirectory__resultHeading">

@@ -1,0 +1,43 @@
+.accountSettingsPage {
+    min-height: 100dvh;
+    background: var(--ds-surface-page);
+    color: var(--ds-text-primary);
+}
+
+.accountSettings {
+    max-width: 805px;
+}
+
+.accountSettings__sections,
+.accountSettings__form {
+    display: grid;
+    gap: var(--ds-space-lg);
+}
+
+.accountSettings__form > h2 {
+    margin: 0 0 var(--ds-space-xs);
+}
+
+.accountSettings__form .partnerSettings__error { color: var(--ds-error-text); }
+
+.accountSettings__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ds-space-md);
+}
+
+.accountSettings__passwordRow {
+    margin-top: var(--ds-space-lg);
+}
+
+@media (max-width: 500px) {
+    .accountSettings__actions .ds-button {
+        flex: 1;
+    }
+}
+
+.partnerSettings .accountSettings__passwordPanel { gap: var(--ds-space-sm); }
+.partnerSettings .accountSettings__passwordPanel > h2 { margin: 0; }
+.accountSettings__passwordPanel > .ds-field { gap: 0; }
+.accountSettings__passwordFields { display: grid; gap: var(--ds-space-lg); }

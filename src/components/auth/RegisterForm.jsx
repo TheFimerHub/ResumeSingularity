@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
     clearRegistrationDraft,
-    clearServerSessionBeforeLogin,
     confirmEmail,
     EMAIL_CONFIRMATION_EMAIL_KEY,
     EMAIL_CONFIRMATION_PENDING_KEY,
     fetchAuthMe,
     isRegistrationPendingForRole,
+    logoutServer,
+    patchAuthAccount,
     REGISTRATION_PENDING_ROLE_KEY,
     REGISTRATION_USERNAME_KEY,
     registerRecruiter,
@@ -154,7 +155,7 @@ const humanizeRegisterError = (err) => {
     return err?.message || 'Не удалось отправить данные';
 };
 
-const RegisterForm = ({ role, onBack, onSuccess }) => {
+const RegisterForm = ({ role, onBack, onSuccess, onExit }) => {
     const isStudent = role === 'student';
     // «Продолжить?» только если снова выбрали ту же роль, что в незавершённой регистрации
     const hadPendingOnOpen = isRegistrationPendingForRole(role);
@@ -178,6 +179,8 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         hadPendingOnOpen ? (sessionStorage.getItem(EMAIL_CONFIRMATION_EMAIL_KEY) || '') : '',
     );
     const [code, setCode] = useState(['', '', '', '']);
+    const [editingConfirmationEmail, setEditingConfirmationEmail] = useState(false);
+    const [confirmationAddress, setConfirmationAddress] = useState('');
     const codeRowRef = useRef(null);
     const recruiterStampRef = useRef(Date.now());
     const recruiterNameKeyRef = useRef('');
@@ -269,7 +272,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
 
     const startFresh = async () => {
         clearRegistrationDraft();
-        await clearServerSessionBeforeLogin().catch(() => {});
+        await logoutServer();
         setStudentAccountCreated(false);
         setRecruiterAccountCreated(false);
         setEmailConfirmed(false);
@@ -293,6 +296,14 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
             campus: '',
         }));
         setStep(1);
+    };
+
+    const handleExit = async () => {
+        if (loading) return;
+        setLoading(true);
+        clearRegistrationDraft();
+        await logoutServer();
+        onExit();
     };
 
     const continuePending = (emailOverride = '') => {
@@ -662,9 +673,35 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         focusCodeInput(lastIndex);
     };
 
+    const changeConfirmationEmail = async () => {
+        const address = confirmationAddress.trim();
+        if (!isValidEmail(address)) {
+            setErrorAndShow('Введите корректный email');
+            return;
+        }
+        setLoading(true);
+        try {
+            const me = await patchAuthAccount({ email: address });
+            const actualAddress = me.email || '';
+            markEmailConfirmationPending(actualAddress, me.username || assignedUsername, role);
+            setFormData((prev) => ({ ...prev, email: actualAddress }));
+            setCode(['', '', '', '']);
+            setEditingConfirmationEmail(false);
+        } catch (err) {
+            setErrorAndShow(err?.message || 'Не удалось изменить почту');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const handleNextStep = () => {
         setError('');
         clearMessage();
+
+        if (editingConfirmationEmail) {
+            void changeConfirmationEmail();
+            return;
+        }
 
         if (!isStudent) {
             if (step === 1) {
@@ -769,6 +806,10 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
     const handlePrevStep = () => {
         setError('');
         clearMessage();
+        if (editingConfirmationEmail) {
+            setEditingConfirmationEmail(false);
+            return;
+        }
 
         if (step === 0) {
             onBack();
@@ -830,7 +871,17 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
         );
     };
 
-    const renderCodeStep = () => (
+    const renderCodeStep = () => editingConfirmationEmail ? (
+        <>
+            <h2 className="registerForm__heading">Изменить почту</h2>
+            <p className="registerForm__subheading">Проверьте адрес. После сохранения потребуется подтвердить его кодом.</p>
+            <div className="registerForm__inputGroup">
+                <label htmlFor="registerForm-confirmation-email">Электронная почта</label>
+                <input id="registerForm-confirmation-email" type="email" autoComplete="email" required
+                    value={confirmationAddress} disabled={loading} onChange={(event) => setConfirmationAddress(event.target.value)} />
+            </div>
+        </>
+    ) : (
         <>
             <h2 className="registerForm__heading">Введите код из письма</h2>
             <p className="registerForm__subheading">
@@ -1194,6 +1245,7 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
 
     const primaryLabel = () => {
         if (loading) return 'Отправка…';
+        if (editingConfirmationEmail) return 'Сохранить адрес';
         if (isStudent) {
             if (step === 0) return null;
             if (step === 4) return 'Подтвердить';
@@ -1294,16 +1346,33 @@ const RegisterForm = ({ role, onBack, onSuccess }) => {
                         </button>
                     )}
 
-                    {(isStudent && step === 4) || (!isStudent && step === 5) ? (
+                    {((isStudent && step === 4) || (!isStudent && step === 5)) && !editingConfirmationEmail && (
+                        <>
+                            <button type="button" className="registerForm__primaryBtn registerForm__primaryBtn--secondary"
+                                onClick={handleResendCode} disabled={loading}>Получить новый код</button>
+                            <button type="button" className="registerForm__textAction"
+                                disabled={loading} onClick={() => {
+                                    setConfirmationAddress(formData.email || pendingEmail || '');
+                                    setEditingConfirmationEmail(true);
+                                    setError('');
+                                    clearMessage();
+                                }}>Изменить адрес</button>
+                        </>
+                    )}
+                    {editingConfirmationEmail && (
+                        <button type="button" className="registerForm__textAction"
+                            disabled={loading} onClick={() => setEditingConfirmationEmail(false)}>Отмена</button>
+                    )}
+                    {(studentAccountCreated || recruiterAccountCreated) && !registrationCompleted && (
                         <button
                             type="button"
-                            className="registerForm__primaryBtn registerForm__primaryBtn--secondary"
-                            onClick={handleResendCode}
+                            className="registerForm__textAction"
+                            onClick={handleExit}
                             disabled={loading}
                         >
-                            Получить новый код
+                            Выйти из аккаунта
                         </button>
-                    ) : null}
+                    )}
                 </form>
             </div>
 

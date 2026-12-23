@@ -556,8 +556,13 @@ export const patchAuthAccount = async (body) => {
         data = await response.json().catch(() => ({}));
         const merged = mergeAuthPatch(sessionStore.getSnapshot().me || {}, data);
         sessionStore.merge({ ...merged, role: extractRoleFromMe(merged) }, revision, requestedEmail);
+        const confirmed = await fetchAuthMe({ stage: 'account.contacts.post-me', reload: true });
+        if (revision !== sessionStore.getRevision()) throw new Error('Сессия изменена');
+        if (requestedEmail && String(confirmed.email || '').toLowerCase() !== String(body.email).trim().toLowerCase()) {
+            throw new Error('Сервер не подтвердил изменение адреса почты');
+        }
         ok = true;
-        return merged;
+        return confirmed;
     } catch (error) {
         errorType = errorTypeOf(error);
         if (error?.status != null) httpStatus = error.status;

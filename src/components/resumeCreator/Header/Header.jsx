@@ -244,11 +244,6 @@ const Header = ({
             return;
         }
 
-        if (actionId === 'profile') {
-            goAuthed('/profile');
-            return;
-        }
-
         if (actionId === 'students') {
             goAuthed('/students');
             return;
@@ -260,7 +255,7 @@ const Header = ({
                 return;
             }
 
-            goAuthed('/account');
+            goAuthed(showEmployerHeader ? '/profile' : '/account');
             return;
         }
 
@@ -289,8 +284,7 @@ const Header = ({
         avatarSrc: displayAvatarSrc,
         avatar: showEmployerHeader ? 'partner-avatar' : 'profileStockIco',
         menu: isDemo ? [{ id: 'login', label: 'Войти' }] : [
-            ...(showEmployerHeader ? [{ id: 'profile', label: 'Мой профиль' }] : []),
-            { id: 'account', label: 'Настройки аккаунта' },
+            { id: 'account', label: 'Мой аккаунт' },
             ...(!showEmployerHeader ? [{ id: 'students', label: 'Другие студенты' }] : []),
             { id: 'bug', label: 'Нашли ошибку?' },
             { id: 'logout', label: 'Выйти' },
