@@ -4,7 +4,7 @@ import { DirectorySearch, EmptyState } from './list-patterns.jsx';
 import { OfferCard } from './offer-card.jsx';
 
 const examples = [
-  { title: 'Аналитик данных', format: 'Вакансия', formatTone: 'vacancy', salary: '35 000 ₽/мес', specialities: 'Аналитик данных' },
+  { title: 'Аналитик данных', company: 'Пример компании', format: 'Вакансия', formatTone: 'vacancy', salary: '35 000 ₽/мес', specialities: 'Аналитик данных' },
   { title: 'Стажёр в продуктовую команду', format: 'Стажировка', formatTone: 'internship', specialities: 'Маркетинг, Дизайн' },
   { title: 'Сайт студенческого клуба', format: 'Проект на семестр', formatTone: 'project' },
   { title: 'Практикант в отдел разработки', format: 'Летняя практика', formatTone: 'practice' },

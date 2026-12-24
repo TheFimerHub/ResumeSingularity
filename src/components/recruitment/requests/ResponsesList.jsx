@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
+import { formatResponseDate, parseApiTimestamp } from '../../../utils/apiTimestamp.js';
+import { canDecideRecruitmentResponses } from '../../../utils/release109Logic.js';
 import { Button, Status } from '../../../../design-system/components.jsx';
 import { Icon } from '../../../../design-system/icons/index.jsx';
 import {
-    formatResponseDate,
-    parseDate,
     requestStatusMeta,
     responseDateValue,
     responseStatusMeta,
@@ -20,7 +20,7 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision, showR
     const needed = Number(stats?.needed) || 0;
     const accepted = Number(stats?.accepted) || 0;
     const hasPlaces = stats?.hasPlaces ?? (needed <= 0 || accepted < needed);
-    const canDecide = response.status === 'PENDING' && request?.status === 'OPEN';
+    const canDecide = response.status === 'PENDING' && canDecideRecruitmentResponses(request?.status);
     const date = responseDateValue(response);
     const dateText = formatResponseDate(date);
     const studentPath = response.studentId == null ? null : `/profile/${encodeURIComponent(String(response.studentId))}`;
@@ -56,7 +56,7 @@ function ResponseRow({ response, stats, busy, decisionPending, onDecision, showR
 
             <td role="cell" className="requestsList__responseDate">
                 {dateText ? (
-                    <time dateTime={parseDate(date)?.toISOString()}>{dateText}</time>
+                    <time dateTime={parseApiTimestamp(date)?.toISOString()}>{dateText}</time>
                 ) : <span title="Дата отклика неизвестна">—</span>}
             </td>
 

@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useBlocker, useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '../../design-system/components.jsx';
 import Header from '../components/header/Header.jsx';
 import StudentProfileResume from '../components/studentProfileResume/StudentProfileResume.jsx';
 import RecruiterProfile from '../components/recruiterProfile/RecruiterProfile.jsx';
@@ -26,6 +27,11 @@ const SettingsPage = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
     const [loggingOut, setLoggingOut] = useState(false);
+    const [profileDirty, setProfileDirty] = useState(false);
+    const [logoutConfirmation, setLogoutConfirmation] = useState(false);
+    const allowLogout = useRef(false);
+    const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+        profileDirty && !allowLogout.current && currentLocation.pathname !== nextLocation.pathname);
     const [error, setError] = useState('');
     const [role, setRole] = useState(null);
     const [profile, setProfile] = useState(null);
@@ -38,6 +44,7 @@ const SettingsPage = () => {
     const handleLogout = async () => {
         if (loggingOut) return;
         setLoggingOut(true);
+        allowLogout.current = true;
         try {
             await logoutServer();
         } finally {
@@ -45,6 +52,11 @@ const SettingsPage = () => {
             setLoggingOut(false);
         }
     };
+
+    function requestLogout() {
+        if (profileDirty) setLogoutConfirmation(true);
+        else void handleLogout();
+    }
 
     const loadProfile = useCallback(async ({ soft = false } = {}) => {
         // soft — после сохранения секции: не размонтируем весь ЛК (белый экран / долгое «не грузит»)
@@ -170,7 +182,18 @@ const SettingsPage = () => {
 
     return (
         <div className={isRecruiterProfile ? 'partnerAccountShell' : undefined}>
-            <Header />
+            <Header onLogoutRequest={requestLogout} />
+            <ConfirmDialog theme="employer" open={blocker.state === 'blocked' || logoutConfirmation}
+                title="Выйти без сохранения?" description="Несохранённые изменения профиля будут потеряны."
+                dismissLabel="Остаться" confirmLabel="Выйти без сохранения" danger
+                onDismiss={() => {
+                    if (blocker.state === 'blocked') blocker.reset();
+                    setLogoutConfirmation(false);
+                }}
+                onConfirm={() => {
+                    if (blocker.state === 'blocked') blocker.proceed();
+                    else { setLogoutConfirmation(false); void handleLogout(); }
+                }} />
             <main className={`accountPage${showProfileShell ? ' accountPage--profile' : ''}${isRecruiterProfile ? ' accountPage--partner' : ''}`}>
                 <div className={`accountPage__inner${showProfileShell ? ' accountPage__inner--wide' : ''}`}>
                     {loading ? (
@@ -235,6 +258,7 @@ const SettingsPage = () => {
                             <RecruiterProfile
                                 profile={profile}
                                 onSaved={() => loadProfile({ soft: true })}
+                                onDirtyChange={setProfileDirty}
                             />
                         </>
                     ) : null}

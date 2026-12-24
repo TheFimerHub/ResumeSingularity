@@ -25,7 +25,9 @@
 .project-catalog__layout {
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
-    gap: 24px;
+    column-gap: var(--ds-space-xl);
+    grid-template-areas: 'filters search' 'filters results';
+    grid-template-rows: auto 1fr;
     align-items: start;
 }
 
@@ -33,83 +35,14 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
-.project-catalog__filters {
-    min-width: 0;
-    padding: 20px;
-    border-radius: var(--ds-radius-panel);
-    background: var(--ds-surface-control);
-    font: var(--ds-font-body);
-}
-
-.project-catalog__filters summary {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 32px;
-    font: 400 16px/22px StratosRegular, sans-serif;
-    cursor: pointer;
-    list-style: none;
-}
-
-.project-catalog__filters summary::-webkit-details-marker { display: none; }
-
-.project-catalog__chevron {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    margin: -4px 2px 0 auto;
-    border: solid var(--ds-text-secondary);
-    border-width: 0 1px 1px 0;
-    transform: rotate(45deg);
-}
-
-.project-catalog__filters details[open] .project-catalog__chevron {
-    margin-top: 4px;
-    transform: rotate(225deg);
-}
-
-.project-catalog__filterBody {
-    display: grid;
-    gap: 12px;
-    padding-top: 20px;
-}
-
-.project-catalog__filterBody fieldset {
-    display: grid;
-    min-width: 0;
-    gap: 4px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.project-catalog__filterBody fieldset + fieldset {
-    margin-top: 8px;
-}
-
-.project-catalog__filterBody legend {
-    margin-bottom: 12px;
-    padding: 0;
-    font: 400 16px/22px StratosRegular, sans-serif;
-}
-
-.project-catalog__filterBody .ds-choice {
-    width: 100%;
-    min-height: 36px;
-}
-
-.project-catalog__filterBody .ds-choice input { flex: none; }
-.project-catalog__filterBody .ds-choice .project-category { font: var(--ds-font-body); }
-.project-catalog__filterBody .ds-choice:has(:checked) .project-category { color: var(--ds-accent-text); }
-.project-catalog__filterBody .ds-button--ghost {
-    justify-self: start;
-    padding-inline: 0;
-    color: var(--ds-accent-text);
-}
-
+.project-catalog__filters { grid-area: filters; }
+.project-catalog__search { grid-area: search; min-height: 50px; }
+.project-catalog__layout[data-filters-open='false'] { grid-template-areas: 'filters search' 'results results'; }
+.project-catalog__layout[data-filters='false'] { grid-template-areas: 'search' 'results'; }
+.project-catalog__filterBody .ds-button--ghost { justify-self: start; color: var(--ds-accent-text); }
 .project-catalog__filterBody .project-catalog__showResults { display: none; }
 
-.project-catalog__results { min-width: 0; }
+.project-catalog__results { grid-area: results; min-width: 0; }
 
 .project-catalog__active {
     display: flex;
@@ -248,26 +181,13 @@
     padding-top: 20px;
 }
 
-.project-skills :is(.ds-tag, .project-catalog__extra) {
+.project-catalog__extra {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
-    max-width: 100%;
-    box-sizing: border-box;
-    padding: 4px 16px;
-    border-radius: var(--ds-radius-pill);
-    color: var(--ds-text-primary);
-    font: 400 12px/1.2 'Roboto Mono', monospace;
-    letter-spacing: 0.02em;
-    overflow-wrap: anywhere;
-}
-
-.project-skills .ds-tag {
-    background: rgb(255 255 255 / 15%);
-}
-
-.project-catalog__extra {
+    padding: 6px var(--ds-space-md);
     border: 1px solid var(--ds-text-secondary);
+    border-radius: var(--ds-radius-pill);
+    font: var(--ds-font-body);
 }
 
 @media (max-width: 1050px) {
@@ -282,7 +202,7 @@
     .project-catalog__main { width: calc(100% - 32px); padding-top: var(--ds-space-lg); }
     .project-catalog__title { font-size: 28px; }
     .project-catalog__layout { grid-template-columns: minmax(0, 1fr); }
-    .project-catalog__filters { padding: 16px; border-radius: 18px; }
+    .project-catalog__layout[data-filters='true'] { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'filters' 'search' 'results'; row-gap: 16px; }
     .project-catalog__filterBody .project-catalog__showResults { display: inline-flex; }
 }
 

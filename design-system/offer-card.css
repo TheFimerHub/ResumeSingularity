@@ -26,6 +26,7 @@
 .ds-offer-card__top,
 .ds-offer-card__footer { justify-content: space-between; }
 .ds-offer-card__salary { color: var(--ds-text-primary); }
+.ds-offer-card__company { color: var(--ds-text-secondary); }
 .ds-offer-card__description,
 .ds-offer-card__specialities {
     display: -webkit-box;

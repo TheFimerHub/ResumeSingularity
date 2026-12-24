@@ -13,6 +13,7 @@ import {
 } from '../src/utils/debug109.js';
 import {
     belongsToCard,
+    canDecideRecruitmentResponses,
     isPatchResponseEmpty,
     mergeAuthPatch,
     resolveOwnResponse,
@@ -201,4 +202,12 @@ test('8. отсутствие emailVerified в ответе не превращ�
 
     const explicitFalse = mergeAuthPatch(current, { emailVerified: false });
     assert.equal(explicitFalse.emailVerified, false);
+});
+
+test('решения по полученным откликам доступны после закрытия набора', () => {
+    assert.equal(canDecideRecruitmentResponses('OPEN'), true);
+    assert.equal(canDecideRecruitmentResponses('CLOSED'), true);
+    for (const status of ['DRAFT', 'ARCHIVED', undefined]) {
+        assert.equal(canDecideRecruitmentResponses(status), false);
+    }
 });

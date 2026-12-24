@@ -1,39 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Toast } from '../../design-system/toast.jsx';
 import Header from '../components/header/Header.jsx';
-import {
-    changePassword,
-    confirmEmail,
-    fetchAuthMe,
-    patchAuthAccount,
-    resendEmailConfirmation,
-} from '../services/authApi.js';
-import './accountPage.css';
+import { useSession } from '../components/auth/sessionContext.js';
+import PasswordSettings from '../components/accountSettings/PasswordSettings.jsx';
+import AccountEmailDialog from '../components/accountSettings/AccountEmailDialog.jsx';
+import { Button, Card, Field } from '../../design-system/components.jsx';
+import '../components/recruiterProfile/recruiterProfile.css';
+import { fetchAuthMe, patchAuthAccount } from '../services/authApi.js';
 
-const EMAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE_OK = /^\+?\d{1,32}$/;
-const CODE_OK = /^\d{4}$/;
 
 const Account = () => {
+    const { role } = useSession();
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
-    const [savedEmail, setSavedEmail] = useState('');
     const [savedPhone, setSavedPhone] = useState('');
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
     const [emailVerified, setEmailVerified] = useState(true);
-    const [contactError, setContactError] = useState('');
-    const [contactNotice, setContactNotice] = useState('');
-    const [contactSaving, setContactSaving] = useState(false);
-    const [code, setCode] = useState('');
-    const [codeError, setCodeError] = useState('');
-    const [codeNotice, setCodeNotice] = useState('');
-    const [codeSaving, setCodeSaving] = useState(false);
-    const [currentPassword, setCurrentPassword] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [newPasswordRepeat, setNewPasswordRepeat] = useState('');
-    const [passwordError, setPasswordError] = useState('');
-    const [passwordNotice, setPasswordNotice] = useState('');
-    const [passwordSaving, setPasswordSaving] = useState(false);
+    const [emailDialog, setEmailDialog] = useState(false);
+    const [phoneError, setPhoneError] = useState('');
+    const [notification, setNotification] = useState(null);
+    const dismissNotification = useCallback(() => setNotification(null), []);
+    const [phoneSaving, setPhoneSaving] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -42,7 +31,6 @@ const Account = () => {
                 if (cancelled) return;
                 const nextEmail = String(me?.email || '');
                 const nextPhone = String(me?.phoneNumber || '');
-                setSavedEmail(nextEmail);
                 setSavedPhone(nextPhone);
                 setEmail(nextEmail);
                 setPhone(nextPhone);
@@ -59,265 +47,71 @@ const Account = () => {
         };
     }, []);
 
-    async function handleContacts(event) {
+    async function handlePhone(event) {
         event.preventDefault();
-        setContactError('');
-        setContactNotice('');
-        const nextEmail = email.trim();
+        if (phoneSaving) return;
+        setPhoneError('');
+        dismissNotification();
         const nextPhone = phone.trim();
-        const body = {};
-        if (nextEmail && nextEmail.toLowerCase() !== savedEmail.toLowerCase()) body.email = nextEmail;
-        if (nextPhone && nextPhone !== savedPhone) body.phoneNumber = nextPhone;
-
-        if (!Object.keys(body).length) {
-            setContactNotice('Нечего сохранять');
+        if (!nextPhone || nextPhone === savedPhone) {
+            setNotification({ message: 'Нечего сохранять' });
             return;
         }
-        if (body.email && !EMAIL_OK.test(body.email)) {
-            setContactError('Укажите корректный адрес почты');
-            return;
-        }
-        if (body.phoneNumber && !PHONE_OK.test(body.phoneNumber)) {
-            setContactError('Укажите телефон: необязательный + и до 32 цифр');
+        if (!PHONE_OK.test(nextPhone)) {
+            setPhoneError('Укажите телефон: необязательный + и до 32 цифр');
             return;
         }
 
-        setContactSaving(true);
+        setPhoneSaving(true);
         try {
-            const me = await patchAuthAccount(body);
-            const storedEmail = String(me?.email || savedEmail);
+            const me = await patchAuthAccount({ phoneNumber: nextPhone });
             const storedPhone = String(me?.phoneNumber || savedPhone);
-            setSavedEmail(storedEmail);
             setSavedPhone(storedPhone);
-            setEmail(storedEmail);
             setPhone(storedPhone);
-            // Новая почта по контракту сбрасывает подтверждение.
-            setEmailVerified(body.email ? false : me?.emailVerified === true);
-            setContactNotice(body.email
-                ? 'Почта обновлена. Введите код из письма.'
-                : 'Телефон сохранён');
+            setNotification({ message: 'Телефон сохранён' });
         } catch (err) {
-            setContactError(err?.message || 'Не удалось сохранить');
+            setNotification({ message: err?.message || 'Не удалось сохранить телефон', tone: 'error' });
         } finally {
-            setContactSaving(false);
-        }
-    }
-
-    async function handleCode(event) {
-        event.preventDefault();
-        setCodeError('');
-        setCodeNotice('');
-        const digits = code.trim();
-        if (!CODE_OK.test(digits)) {
-            setCodeError('Код — 4 цифры');
-            return;
-        }
-        setCodeSaving(true);
-        try {
-            await confirmEmail(digits);
-            setEmailVerified(true);
-            setCode('');
-            setCodeNotice('Почта подтверждена');
-        } catch (err) {
-            setCodeError(err?.message || 'Не удалось подтвердить почту');
-        } finally {
-            setCodeSaving(false);
-        }
-    }
-
-    async function handleResend() {
-        setCodeError('');
-        setCodeNotice('');
-        setCodeSaving(true);
-        try {
-            await resendEmailConfirmation();
-            setCodeNotice('Код отправлен ещё раз');
-        } catch (err) {
-            setCodeError(err?.message || 'Не удалось отправить код');
-        } finally {
-            setCodeSaving(false);
-        }
-    }
-
-    async function handlePassword(event) {
-        event.preventDefault();
-        setPasswordError('');
-        setPasswordNotice('');
-        if (!currentPassword || !newPassword) {
-            setPasswordError('Заполните текущий и новый пароль');
-            return;
-        }
-        if (newPassword !== newPasswordRepeat) {
-            setPasswordError('Новый пароль и повтор не совпадают');
-            return;
-        }
-        setPasswordSaving(true);
-        try {
-            await changePassword(currentPassword, newPassword);
-            setCurrentPassword('');
-            setNewPassword('');
-            setNewPasswordRepeat('');
-            setPasswordNotice('Пароль изменён');
-        } catch (err) {
-            setPasswordError(err?.message || 'Не удалось сменить пароль');
-        } finally {
-            setPasswordSaving(false);
+            setPhoneSaving(false);
         }
     }
 
     return (
-        <div className="accountPage accountPage--profile">
+        <div className="accountSettingsPage" data-ds-theme data-role={role === 'RECRUITER' ? 'employer' : 'student'}>
             <Header />
-            <main className="accountPage__inner">
-                <h1 className="accountPage__title">Аккаунт</h1>
-                <p className="accountPage__lead">
-                    Почта и телефон учётной записи. Анкета отсюда не меняется.
-                </p>
-                {loading ? <p className="accountPage__hint">Загрузка…</p> : null}
-                {loadError ? <p className="accountPage__error" role="alert">{loadError}</p> : null}
-
-                {!loading && !loadError ? (
-                    <>
-                        <form className="accountPage__card" onSubmit={handleContacts}>
-                            <h2 className="accountPage__cardTitle">Почта и телефон</h2>
-                            {contactNotice ? (
-                                <p className="accountPage__ok" role="status">{contactNotice}</p>
-                            ) : null}
-                            {contactError ? (
-                                <p className="accountPage__error" role="alert">{contactError}</p>
-                            ) : null}
-                            <label className="accountPage__field" htmlFor="account-email">
-                                <span>Почта</span>
-                                <input
-                                    id="account-email"
-                                    type="email"
-                                    autoComplete="email"
-                                    value={email}
-                                    disabled={contactSaving}
-                                    onChange={(event) => setEmail(event.target.value)}
-                                />
-                            </label>
-                            <label className="accountPage__field" htmlFor="account-phone">
-                                <span>Телефон</span>
-                                <input
-                                    id="account-phone"
-                                    type="tel"
-                                    autoComplete="tel"
-                                    inputMode="tel"
-                                    value={phone}
-                                    disabled={contactSaving}
-                                    onChange={(event) => setPhone(event.target.value)}
-                                />
-                            </label>
-                            <button
-                                type="submit"
-                                className="accountPage__submit"
-                                disabled={contactSaving}
-                            >
-                                {contactSaving ? 'Сохранение…' : 'Сохранить'}
-                            </button>
-                        </form>
-
-                        {!emailVerified ? (
-                            <form className="accountPage__card" onSubmit={handleCode}>
-                                <h2 className="accountPage__cardTitle">Код из письма</h2>
-                                <p className="accountPage__hint">
-                                    {savedEmail
-                                        ? `Отправили код на ${savedEmail}.`
-                                        : 'Сначала укажите почту.'}
-                                </p>
-                                {codeNotice ? (
-                                    <p className="accountPage__ok" role="status">{codeNotice}</p>
-                                ) : null}
-                                {codeError ? (
-                                    <p className="accountPage__error" role="alert">{codeError}</p>
-                                ) : null}
-                                <label className="accountPage__field" htmlFor="account-code">
-                                    <span>Код</span>
-                                    <input
-                                        id="account-code"
-                                        inputMode="numeric"
-                                        autoComplete="one-time-code"
-                                        maxLength={4}
-                                        value={code}
-                                        disabled={codeSaving || !savedEmail}
-                                        onChange={(event) => setCode(
-                                            event.target.value.replace(/\D/g, '').slice(0, 4),
-                                        )}
-                                    />
-                                </label>
-                                <div className="accountPage__requestActions">
-                                    <button
-                                        type="submit"
-                                        className="accountPage__submit"
-                                        disabled={codeSaving || !savedEmail}
-                                    >
-                                        {codeSaving ? 'Проверка…' : 'Подтвердить'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="accountPage__submit accountPage__submit--secondary"
-                                        disabled={codeSaving || !savedEmail}
-                                        onClick={handleResend}
-                                    >
-                                        Отправить ещё раз
-                                    </button>
+            <main className="partnerSettings accountSettings">
+                <div className="partnerSettings__heading"><h1>Мой аккаунт</h1></div>
+                {loading && <p className="ds-field-note" role="status">Загрузка…</p>}
+                {loadError && <p className="partnerSettings__error" role="alert">{loadError}</p>}
+                {!loading && !loadError && (
+                    <div className="accountSettings__sections">
+                        <Card as="section" className="partnerSettings__panel accountSettings__form">
+                            <h2>Контактные данные</h2>
+                            <Field id="account-email" label={<span>Почта аккаунта {emailVerified && <span className="partnerSettings__verified">Подтверждена</span>}</span>}
+                                type="email" value={email} readOnly hint="Используется для входа и восстановления доступа"
+                                action={<Button variant="secondary" disabled={phoneSaving} onClick={() => setEmailDialog(true)}>
+                                    {email && !emailVerified ? 'Подтвердить почту' : 'Изменить почту'}
+                                </Button>} />
+                            <form className="accountSettings__form" onSubmit={handlePhone}>
+                                <Field id="account-phone" label="Телефон" type="tel" autoComplete="tel" inputMode="tel"
+                                    value={phone} disabled={phoneSaving} error={phoneError}
+                                    onChange={(event) => { setPhone(event.target.value); setPhoneError(''); }} />
+                                <div className="accountSettings__actions">
+                                    <Button type="submit" busy={phoneSaving}>{phoneSaving ? 'Сохранение…' : 'Сохранить'}</Button>
                                 </div>
                             </form>
-                        ) : null}
-
-                        <form className="accountPage__card" onSubmit={handlePassword}>
-                            <h2 className="accountPage__cardTitle">Пароль</h2>
-                            {passwordNotice ? (
-                                <p className="accountPage__ok" role="status">{passwordNotice}</p>
-                            ) : null}
-                            {passwordError ? (
-                                <p className="accountPage__error" role="alert">{passwordError}</p>
-                            ) : null}
-                            <label className="accountPage__field" htmlFor="account-current-password">
-                                <span>Текущий пароль</span>
-                                <input
-                                    id="account-current-password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    value={currentPassword}
-                                    disabled={passwordSaving}
-                                    onChange={(event) => setCurrentPassword(event.target.value)}
-                                />
-                            </label>
-                            <label className="accountPage__field" htmlFor="account-new-password">
-                                <span>Новый пароль</span>
-                                <input
-                                    id="account-new-password"
-                                    type="password"
-                                    autoComplete="new-password"
-                                    value={newPassword}
-                                    disabled={passwordSaving}
-                                    onChange={(event) => setNewPassword(event.target.value)}
-                                />
-                            </label>
-                            <label className="accountPage__field" htmlFor="account-new-password-repeat">
-                                <span>Повтор нового пароля</span>
-                                <input
-                                    id="account-new-password-repeat"
-                                    type="password"
-                                    autoComplete="new-password"
-                                    value={newPasswordRepeat}
-                                    disabled={passwordSaving}
-                                    onChange={(event) => setNewPasswordRepeat(event.target.value)}
-                                />
-                            </label>
-                            <button
-                                type="submit"
-                                className="accountPage__submit"
-                                disabled={passwordSaving}
-                            >
-                                {passwordSaving ? 'Сохранение…' : 'Сменить пароль'}
-                            </button>
-                        </form>
-                    </>
-                ) : null}
+                        </Card>
+                        <PasswordSettings onNotify={setNotification} />
+                    </div>
+                )}
             </main>
+            {emailDialog && <AccountEmailDialog email={email} emailVerified={emailVerified} onClose={() => setEmailDialog(false)}
+                onUpdated={(updatedEmail, verified) => {
+                    setEmail(updatedEmail);
+                    setEmailVerified(verified);
+                    if (verified) setNotification({ message: 'Почта подтверждена' });
+                }} />}
+            <Toast notification={notification} onDismiss={dismissNotification} />
         </div>
     );
 };

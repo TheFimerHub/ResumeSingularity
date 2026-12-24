@@ -39,86 +39,12 @@
     min-height: var(--student-toolbar-height);
 }
 
-.studentDirectory__filters {
-    grid-area: filters;
-    min-width: 0;
-    border-radius: var(--student-toolbar-radius);
-    background: var(--ds-surface-panel);
-    overflow: clip;
-}
-
-.studentDirectory__filters details { border-radius: inherit; }
-
-.studentDirectory__filters summary.ds-directory-filter-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: var(--student-toolbar-height);
-    margin-inline: 0;
-    padding-inline: 20px;
-    border-radius: inherit;
-    font: 400 16px/22px Stratos, sans-serif;
-    cursor: pointer;
-    list-style: none;
-}
-
-.studentDirectory__filters summary::-webkit-details-marker { display: none; }
-.studentDirectory__filters summary:focus-visible { outline-offset: -2px; }
-.studentDirectory__filters details[open] summary {
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
-}
-.studentDirectory__chevron {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    margin: -4px 2px 0 auto;
-    border: solid var(--ds-text-secondary);
-    border-width: 0 1px 1px 0;
-    transform: rotate(45deg);
-}
-
-.studentDirectory__filters details[open] .studentDirectory__chevron {
-    margin-top: 4px;
-    transform: rotate(225deg);
-}
-
-.studentDirectory__filterBody {
-    display: grid;
-    gap: var(--ds-space-xl);
-    padding: 12px 20px 20px;
-}
-
-.studentDirectory__filterBody .ds-catalog-picker__label,
-.studentDirectory__filterGroup legend { font: 400 16px/22px Stratos, sans-serif; }
-
-.studentDirectory__filterGroup {
-    display: grid;
-    gap: var(--ds-space-sm);
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    margin: 0;
-}
-
-.studentDirectory__filterGroup legend {
-    margin-bottom: var(--ds-space-sm);
-    padding: 0;
-}
-
-.studentDirectory__options {
-    display: grid;
-    gap: 2px;
-    max-height: 242px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-}
+.studentDirectory__filters { grid-area: filters; }
 
 .studentDirectory__filterBody .ds-tag-search > input { flex-basis: 0; }
 .studentDirectory__filterBody .ds-tag-search:has(.ds-tag) > input {
     flex-basis: 100%;
 }
-.studentDirectory__options .ds-filter-choice:has(:focus-visible) { outline-offset: -2px; }
 
 .studentDirectory .studentDirectory__textButton {
     justify-self: start;

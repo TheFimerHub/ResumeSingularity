@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Toast } from '../../design-system/toast.jsx';
+import '../../design-system/tokens.css';
 import { useNavigate } from 'react-router-dom';
 import {
     Layout,
@@ -301,8 +303,8 @@ const ResumeCreator = () => {
     const [bootLoading, setBootLoading] = useState(true);
     const [bootError, setBootError] = useState('');
     const [saving, setSaving] = useState(false);
-    const [toast, setToast] = useState({ visible: false, text: '', error: false });
-    const toastTimerRef = useRef(null);
+    const [toast, setToast] = useState(null);
+    const dismissToast = useCallback(() => setToast(null), []);
     /** Нужен POST complete-registration (письмо), если basics ещё не были на карточке. */
     const needsCompleteRegistrationRef = useRef(false);
     const autosaveTimerRef = useRef(null);
@@ -410,17 +412,9 @@ const ResumeCreator = () => {
         });
     };
 
-    const showToast = (text, { error = false } = {}) => {
-        setToast({ visible: true, text, error });
-        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = window.setTimeout(() => {
-            setToast({ visible: false, text: '', error: false });
-        }, 2800);
+    const showToast = (message, { error = false } = {}) => {
+        setToast({ message, tone: error ? 'error' : 'success' });
     };
-
-    useEffect(() => () => {
-        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -1994,15 +1988,8 @@ const ResumeCreator = () => {
                     />
                 </div>
             </div>
-            <div
-                className={
-                    `studentCreatorSaveToast${toast.visible ? ' is-visible' : ''}`
-                    + (toast.error ? ' is-error' : '')
-                }
-                role="status"
-                aria-live="polite"
-            >
-                {toast.text}
+            <div data-ds-theme data-role="student">
+                <Toast notification={toast} onDismiss={dismissToast} />
             </div>
             {cropSrc ? (
                 <PhotoCropModal

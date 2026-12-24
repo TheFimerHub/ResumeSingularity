@@ -180,7 +180,7 @@ const ProjectPage = ({ demo = false }) => {
     const description = project?.body || project?.summary;
 
     return (
-        <div className="catalog project-detail" data-ds-theme data-role="employer">
+        <div className="catalog project-detail" data-ds-theme data-role={role === 'STUDENT' ? 'student' : 'employer'}>
             <Header demoEmployer={demo} />
             <main className="project-detail__main">
                 <Link className="project-detail__back" to={demo ? '/projects?demo=1' : '/projects'}>

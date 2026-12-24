@@ -22,6 +22,15 @@ const AUTH_DESTINATIONS = {
   'Войти': '/login',
   'Регистрация': '/registration',
   'Зарегистрироваться': '/registration',
+  'Смотреть работу': '/registration',
+  'Смотреть проект': '/registration',
+  'Все студенты': '/registration',
+  'Все проекты': '/registration',
+  'Открыть резюме': '/registration',
+  'Создать предложение': '/registration',
+  'Отправить предложение': '/registration',
+  'Выбрать дату собеседования': '/registration',
+  'Стать партнером': '/registration',
 };
 
 const assetUrl = (path) => `${import.meta.env.BASE_URL}${path}`;
@@ -67,6 +76,10 @@ const EmbeddedLanding = () => {
       const label = (target.textContent || '').replace(/\s+/g, ' ').trim();
       const destination = AUTH_DESTINATIONS[label];
       if (!destination) return;
+      if (target instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
+        event.stopPropagation();
+        return;
+      }
 
       // Не даём бандлу открыть демонстрационный диалог «регистрация недоступна».
       event.preventDefault();

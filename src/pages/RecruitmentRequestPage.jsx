@@ -36,7 +36,7 @@ import {
     payloadFromForm,
 } from './catalogFormat.js';
 import { errorTypeOf, logDebug109 } from '../utils/debug109.js';
-import { resolveOwnResponse } from '../utils/release109Logic.js';
+import { canDecideRecruitmentResponses, resolveOwnResponse } from '../utils/release109Logic.js';
 import { recordRequestActivity } from '../utils/requestActivity.js';
 import { loadExperienceDraft, loadProfileDraft, loadResumeCreatorStep } from './resumeCreatorStepStorage.js';
 import '../components/recruitment/requests/requestsList.css';
@@ -200,6 +200,7 @@ const RecruitmentRequestPage = () => {
     const canManage = isRecruiter && cardReady && belongsToUser(request, cardId);
     const draft = request?.status === 'DRAFT';
     const open = request?.status === 'OPEN';
+    const canDecide = canManage && canDecideRecruitmentResponses(request?.status);
     const canEdit = canManage && (draft || open);
     const needed = Number(request?.studentCount) || 0;
     const accepted = responses.filter((row) => row?.status === 'ACCEPTED').length;
@@ -316,7 +317,7 @@ const RecruitmentRequestPage = () => {
         try {
             await closeRecruitmentRequest(id);
             recordRequestActivity(me?.id, id);
-            setNotification({ message: 'Заявка закрыта. Уже принятые отклики остаются.' });
+            setNotification({ message: 'Заявка закрыта. Полученные отклики можно обработать.' });
             await load();
             logDebug109(() => ({
                 scenario: 'request.manage',
@@ -434,7 +435,7 @@ const RecruitmentRequestPage = () => {
     }
 
     async function handleDecision(response, accept) {
-        if (busyId != null || !canManage || !open || response?.status !== 'PENDING' || (accept && !hasPlaces)) return;
+        if (busyId != null || !canDecide || response?.status !== 'PENDING' || (accept && !hasPlaces)) return;
         setBusyId(response.id);
         dismissToast();
         logDebug109(() => ({
@@ -496,6 +497,7 @@ const RecruitmentRequestPage = () => {
         : [request.publishedFrom && `с ${formatWhen(request.publishedFrom)}`,
             request.publishedTo && `до ${formatWhen(request.publishedTo)}`].filter(Boolean).join(' ');
     const detailFacts = [
+        ...(isStudent && request?.recruiterCompanyName?.trim() ? [['Компания', request.recruiterCompanyName.trim()]] : []),
         ['Специальности', namesById(request?.specialityIds, specialities)],
         ['Публикация', publication],
         ['Готовы запросить студентов', readyLabel(request?.readyToRequestStudents)],
@@ -505,10 +507,10 @@ const RecruitmentRequestPage = () => {
     const actions = canEdit && (
         <div className="requestDetail__actions">
             <Button variant={draft ? 'secondary' : 'primary'} disabled={saving || loading} onClick={() => openEditor()}>
-                <Icon name="edit" source="product" size={16} />Редактировать
+                <Icon name="edit" source="product" size={16} inheritColor />Редактировать
             </Button>
             {draft && <Button disabled={saving || loading} onClick={() => openEditor('publish')}>Опубликовать</Button>}
-            {open && <Button variant="secondary" disabled={saving || loading} onClick={handleClose}>Закрыть</Button>}
+            {open && <Button variant="danger" disabled={saving || loading} onClick={handleClose}>Закрыть заявку</Button>}
         </div>
     );
 
@@ -569,8 +571,9 @@ const RecruitmentRequestPage = () => {
                                     <h2>Отклики</h2>
                                     {responsesLoaded && <p>Принято {accepted} из {needed || '—'}</p>}
                                 </div>
-                                {!open && responses.length > 0 && <p>Решения по откликам недоступны.</p>}
-                                {open && !hasPlaces && <p>Все места заняты.</p>}
+                                {request?.status === 'CLOSED' && responses.some((response) => response.status === 'PENDING') && <p>Новые отклики не принимаются. Полученные можно обработать.</p>}
+                                {!canDecide && responses.length > 0 && <p>Решения по откликам недоступны.</p>}
+                                {canDecide && !hasPlaces && <p>Все места заняты.</p>}
                                 {responsesError && <p className="requestDetail__error" role="alert">{responsesError}</p>}
                                 {responses.length > 0 ? (
                                     <ResponsesList responses={responses.map((row) => ({ ...row, requestId: id, request }))}

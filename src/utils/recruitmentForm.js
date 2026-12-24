@@ -36,9 +36,16 @@ const idsFrom = (value) =>
 
 const optionalText = (value) => String(value ?? '').trim() || null;
 
-const parseSalary = (value) => {
+export function readRecruitmentTitle(request) {
+    return optionalText(request?.title) || optionalText(request?.companyName) || '';
+}
+
+const parseSalary = (value, { required = false } = {}) => {
     const text = String(value ?? '').trim();
-    if (!text) return null;
+    if (!text) {
+        if (required) throw new Error('Укажите зарплату');
+        return null;
+    }
     const amount = Number(text);
     if (!Number.isSafeInteger(amount) || amount < 0) {
         throw new Error('Зарплата — целое число от 0');
@@ -63,7 +70,7 @@ export function getRecruitmentFormErrors(form, { draft = false } = {}) {
 
     if (form.paid) {
         try {
-            parseSalary(form.salary);
+            parseSalary(form.salary, { required: !draft });
         } catch (error) {
             errors.salary = error.message;
         }
@@ -80,7 +87,7 @@ export function getRecruitmentFormErrors(form, { draft = false } = {}) {
 
 export function emptyRequestForm() {
     return {
-        companyName: '',
+        title: '',
         tasks: '',
         qualificationRequirements: '',
         workConditions: '',
@@ -109,7 +116,7 @@ export function formFromRequest(row) {
 
     const count = Number(row?.studentCount);
     return {
-        companyName: row?.companyName ?? '',
+        title: readRecruitmentTitle(row),
         tasks: row?.tasks ?? '',
         qualificationRequirements: row?.qualificationRequirements ?? '',
         workConditions: row?.workConditions ?? '',
@@ -155,7 +162,7 @@ function buildPayload(source, { draft }) {
 
     const paid = source.paid === true || source.paid === 'yes' || source.paid === 'true';
     // Сервер хранит зарплату только при paid=true, поэтому в остальных случаях поле не отправляем.
-    const salary = paid ? parseSalary(source.salary) : null;
+    const salary = paid ? parseSalary(source.salary, { required: !draft }) : null;
 
     if (!draft) {
         if (!tasks || !qualificationRequirements || !workConditions) {
@@ -179,7 +186,7 @@ function buildPayload(source, { draft }) {
     const enumOrNull = (value) => String(value ?? '').trim() || null;
 
     return {
-        companyName: optionalText(source.companyName),
+        title: optionalText(source.title),
         tasks: tasks || null,
         qualificationRequirements: qualificationRequirements || null,
         workConditions: workConditions || null,

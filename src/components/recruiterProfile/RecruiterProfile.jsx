@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Toast } from '../../../design-system/toast.jsx';
+import PasswordSettings from '../accountSettings/PasswordSettings.jsx';
+import { Button, Field, RadioFields } from '../../../design-system/components.jsx';
 import partnerAvatar from '../../assets/icons/partner-avatar.svg';
 import partnerUpload from '../../assets/icons/partner-upload.svg';
-import PartnerEmailDialog from './PartnerEmailDialog.jsx';
+import AccountEmailDialog from '../accountSettings/AccountEmailDialog.jsx';
 import { fetchAuthMe } from '../../services/authApi.js';
 import { patchRecruiter, uploadRecruiterPhoto } from '../../services/accountApi.js';
 import { filterCityNames, getRecruiterMe } from '../../services/getApi.js';
 import { getImageUrl } from '../../config/api.js';
 import { formatRuPhoneInput, normalizePhoneNumber } from '../../utils/registrationIdentity.js';
-import CitySelect from '../resumeCreator/StepForm/CitySelect/CitySelect.jsx';
 import '../studentProfileResume/studentProfileResume.css';
 import './recruiterProfile.css';
 
@@ -47,19 +49,25 @@ const photoError = (file) => {
     return '';
 };
 
-const RecruiterProfile = ({ profile, onSaved }) => {
+const RecruiterProfile = ({ profile, onSaved, onDirtyChange }) => {
     const [emailDialog, setEmailDialog] = useState(false);
-    const [accountEmail, setAccountEmail] = useState(profile?.email || '');
+    const [accountEmail, setAccountEmail] = useState('');
+    const [accountEmailLoaded, setAccountEmailLoaded] = useState(false);
+    const [accountEmailError, setAccountEmailError] = useState('');
     const [emailVerified, setEmailVerified] = useState(false);
     useEffect(() => {
         let cancelled = false;
         fetchAuthMe().then((me) => {
             if (cancelled) return;
-            setAccountEmail(me.email || profile?.email || '');
+            setAccountEmail(me.email || '');
             setEmailVerified(me.emailVerified === true);
-        }).catch(() => {});
+            setAccountEmailLoaded(true);
+            setAccountEmailError('');
+        }).catch(() => {
+            if (!cancelled) setAccountEmailError('Не удалось загрузить почту аккаунта');
+        });
         return () => { cancelled = true; };
-    }, [profile?.email]);
+    }, [profile?.id]);
     const [open, setOpen] = useState(true);
     const [photoPreview, setPhotoPreview] = useState('');
     const [firstName, setFirstName] = useState(profile?.firstName || '');
@@ -73,8 +81,8 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     const [telegramUsername, setTelegramUsername] = useState(profile?.telegramUsername || '');
     const [photoFile, setPhotoFile] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState('');
-    const [saved, setSaved] = useState(false);
+    const [notification, setNotification] = useState(null);
+    const dismissNotification = useCallback(() => setNotification(null), []);
     const [fieldErrors, setFieldErrors] = useState({});
     const focusErrorRef = useRef(false);
 
@@ -112,8 +120,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     }, []);
 
     const clearFieldError = (key) => {
-        // Сообщение об успехе относится только к последнему сохранению.
-        if (saved) setSaved(false);
         setFieldErrors((prev) => {
             if (!prev[key]) return prev;
             const next = { ...prev };
@@ -150,8 +156,7 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         if (Object.keys(errors).length > 0) {
             focusErrorRef.current = true;
             setOpen(true);
-            setError('');
-            setSaved(false);
+            setNotification(null);
             return;
         }
 
@@ -171,14 +176,12 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         }
 
         if (Object.keys(body).length === 0 && !photoFile) {
-            setSaved(false);
-            setError('Нет изменений для сохранения');
+            setNotification({ message: 'Нет изменений для сохранения', tone: 'error' });
             return;
         }
 
         setSaving(true);
-        setError('');
-        setSaved(false);
+        setNotification(null);
         try {
             if (Object.keys(body).length > 0) {
                 await patchRecruiter(profile.id, body);
@@ -192,11 +195,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
             if (photoFile) {
                 await uploadRecruiterPhoto(profile.id, photoFile);
             }
-            setSaved(true);
             await onSaved?.();
+            setNotification({ message: 'Изменения сохранены' });
             window.dispatchEvent(new Event('resume:profile-updated'));
         } catch (err) {
-            setError(err?.message || 'Не удалось сохранить');
+            setNotification({ message: err?.message || 'Не удалось сохранить', tone: 'error' });
         } finally {
             setSaving(false);
         }
@@ -205,7 +208,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     const handlePhotoChange = (event) => {
         const file = event.target.files?.[0] || null;
         setPhotoFile(file);
-        if (saved) setSaved(false);
         const message = photoError(file);
         setFieldErrors((prev) => {
             const next = { ...prev };
@@ -235,6 +237,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
     }, [photoFile]);
 
     useEffect(() => {
+        onDirtyChange?.(dirty);
+        return () => onDirtyChange?.(false);
+    }, [dirty, onDirtyChange]);
+
+    useEffect(() => {
         if (!dirty) return;
         const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
         window.addEventListener('beforeunload', warn);
@@ -251,32 +258,22 @@ const RecruiterProfile = ({ profile, onSaved }) => {
         setTelegramUsername(profile?.telegramUsername || '');
         setPhotoFile(null);
         setFieldErrors({});
-        setError('');
-        setSaved(false);
+        setNotification(null);
         if (photoInputRef.current) photoInputRef.current.value = '';
     }
 
     function field(key, label, value, setter, attributes = {}) {
+        const telegram = key === 'telegramUsername';
         return (
-            <label className="partnerSettings__field" htmlFor={`recruiter-${key}`}>
-                <span>{label}</span>
-                <div className={key === 'telegramUsername' ? 'partnerSettings__telegram' : undefined}>
-                    {key === 'telegramUsername' && <span aria-hidden="true">@</span>}
-                <input id={`recruiter-${key}`} value={key === 'telegramUsername' ? value.replace(/^@/, '') : value}
-                    data-empty={!value.replace(/^@/, '').trim()}
-                    onChange={(event) => { setter(event.target.value); clearFieldError(key); }}
-                    aria-invalid={Boolean(fieldErrors[key])}
-                    aria-describedby={fieldErrors[key] ? `recruiter-${key}-error` : undefined}
-                    {...attributes} />
-                </div>
-                {fieldErrors[key] && <span className="partnerSettings__error" id={`recruiter-${key}-error`}>{fieldErrors[key]}</span>}
-            </label>
+            <Field id={`recruiter-${key}`} label={label} value={telegram ? value.replace(/^@/, '') : value}
+                prefix={telegram ? '@' : undefined} error={fieldErrors[key]}
+                onChange={(event) => { setter(event.target.value); clearFieldError(key); }} {...attributes} />
         );
     }
 
     return (
-        <div className="partnerSettings">
-            <h1>Настройки аккаунта</h1>
+        <div className="partnerSettings" data-ds-theme data-role="employer">
+            <div className="partnerSettings__heading"><h1>Мой аккаунт</h1></div>
             <form noValidate onSubmit={(event) => { event.preventDefault(); if (!saving) void handleSave(); }}>
                 {dirty && (
                     <div className="partnerSettings__saveBar">
@@ -289,8 +286,6 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                         </div>
                     </div>
                 )}
-                {error && <p className="partnerSettings__error" role="alert">{error}</p>}
-                {saved && <p className="partnerSettings__success" role="status">Изменения сохранены</p>}
                 <div className="partnerSettings__layout">
                     <fieldset disabled={saving} className="partnerSettings__editor">
                         <section className="partnerSettings__panel">
@@ -299,16 +294,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                                 {field('lastName', 'Фамилия', lastName, setLastName, { autoComplete: 'family-name', maxLength: 50 })}
                                 {field('companyName', 'Название организации', companyName, setCompanyName, { autoComplete: 'organization', maxLength: COMPANY_MAX })}
                                 {field('firstName', 'Имя', firstName, setFirstName, { autoComplete: 'given-name', maxLength: 50 })}
-                                <label className="partnerSettings__field"><span>Ваша должность / роль</span>
-                                    <input disabled value="" placeholder="Должность" />
-                                </label>
+                                <Field label="Ваша должность / роль" disabled value="" placeholder="Должность" />
                                 {field('middleName', 'Отчество', middleName, setMiddleName, { autoComplete: 'additional-name', maxLength: 50 })}
-                                <div className="partnerSettings__field">
-                                    <label htmlFor="recruiter-city">Город</label>
-                                    <CitySelect id="recruiter-city" value={city} options={cityOptions}
-                                        placeholder="Выберите город" onChange={(value) => { setCity(value); clearFieldError('city'); }} />
-                                    {fieldErrors.city && <span className="partnerSettings__error">{fieldErrors.city}</span>}
-                                </div>
+                                <Field id="recruiter-city" label="Город" value={city} error={fieldErrors.city}
+                                    options={[[ '', 'Выберите город'], ...[...new Set([city, ...cityOptions].filter(Boolean))].map((name) => [name, name])]}
+                                    onChange={(event) => { setCity(event.target.value); clearFieldError('city'); }} />
                             </div>
                             {photoUrl ? <div className="partnerSettings__photo">
                                 <div className="partnerSettings__avatar">
@@ -333,11 +323,11 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                         <section className="partnerSettings__panel">
                             <h2>Контактные данные <span>(для менеджеров)</span></h2>
                             <div className="partnerSettings__email">
-                                <div className="partnerSettings__field">
-                                    <label htmlFor="partner-email">Электронная почта {emailVerified && <span className="partnerSettings__verified">Подтверждена</span>}</label>
-                                    <input id="partner-email" type="email" value={accountEmail} readOnly />
-                                </div>
-                                <button type="button" className="partnerSettings__button" onClick={() => setEmailDialog(true)}>Изменить почту</button>
+                                <Field id="partner-email" label={<span>Почта аккаунта {emailVerified && <span className="partnerSettings__verified">Подтверждена</span>}</span>}
+                                    type="email" value={accountEmail} readOnly error={accountEmailError} hint="Используется для входа и восстановления доступа"
+                                    action={<Button variant="secondary" disabled={!accountEmailLoaded} onClick={() => setEmailDialog(true)}>
+                                        {accountEmail && !emailVerified ? 'Подтвердить почту' : 'Изменить почту'}
+                                    </Button>} />
                             </div>
                             <div className="partnerSettings__grid">
                                 {field('phoneNumber', 'Телефон', phoneNumber, (value) => setPhoneNumber(formatRuPhoneInput(value)), {
@@ -346,18 +336,12 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                                 {field('telegramUsername', 'Имя пользователя в Telegram', telegramUsername,
                                     (value) => setTelegramUsername(sanitizeTelegram(value)), { placeholder: 'username', autoComplete: 'off' })}
                             </div>
-                            <fieldset className="partnerSettings__unavailable" disabled>
-                                <legend>Выберите предпочтительный способ связи</legend>
-                                <div className="partnerSettings__contactChoices">
-                                    {['Телефон', 'Почта', 'Телеграм'].map((label) => (
-                                        <label key={label}><input type="radio" name="contactPreference" />{label}</label>
-                                    ))}
-                                </div>
-                                <input aria-label="Другой способ связи" placeholder="Другое (указать)" />
-                                <label className="partnerSettings__field"><span>Удобное время для связи</span>
-                                    <input placeholder="Например, по будням с 10:00 до 18:00 МСК" />
-                                </label>
-                            </fieldset>
+                            <div className="partnerSettings__unavailable">
+                                <RadioFields label="Выберите предпочтительный способ связи" name="contactPreference" value="" disabled
+                                    options={[[ 'phone', 'Телефон'], ['email', 'Почта'], ['telegram', 'Телеграм']]} />
+                                <Field label="Другой способ связи" placeholder="Другое (указать)" hideLabel disabled />
+                                <Field label="Удобное время для связи" placeholder="Например, по будням с 10:00 до 18:00 МСК" disabled />
+                            </div>
                         </section>
                     </fieldset>
                     <aside className="partnerSettings__panel partnerSettings__preview">
@@ -377,8 +361,16 @@ const RecruiterProfile = ({ profile, onSaved }) => {
                     </aside>
                 </div>
             </form>
-            {emailDialog && <PartnerEmailDialog email={accountEmail} onClose={() => setEmailDialog(false)}
-                onUpdated={(email, verified) => { setAccountEmail(email); setEmailVerified(verified); }} />}
+            <div className="partnerSettings__layout accountSettings__passwordRow">
+                <PasswordSettings onNotify={setNotification} />
+            </div>
+            {emailDialog && <AccountEmailDialog email={accountEmail} emailVerified={emailVerified} onClose={() => setEmailDialog(false)}
+                onUpdated={(email, verified) => {
+                    setAccountEmail(email);
+                    setEmailVerified(verified);
+                    if (verified) setNotification({ message: 'Почта подтверждена' });
+                }} />}
+            <Toast notification={notification} onDismiss={dismissNotification} />
         </div>
     );
 };

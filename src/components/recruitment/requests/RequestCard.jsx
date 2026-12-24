@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { Button, Status } from '../../../../design-system/components.jsx';
 import { CountBadge, ActionMenu, ListCard } from '../../../../design-system/list-patterns.jsx';
 import { Icon } from '../../../../design-system/icons/index.jsx';
-import { LocationIcon, UsersIcon } from './icons.jsx';
 import {
     deadlineText,
     requestCity,
@@ -41,7 +40,7 @@ const RequestCard = ({
     const hasResponses = responsesState === 'ok' && responsesCount > 0;
 
     return (
-        <ListCard className="requestsList__card" closed={requestDisplayStatus(requestStatus) === 'CLOSED'}>
+        <ListCard variant="raised" className="requestsList__card" closed={requestDisplayStatus(requestStatus) === 'CLOSED'}>
             <div className="requestsList__cardHead">
                 <span className="requestsList__muted">{requestKind(request)}</span>
                 <Status tone={status.tone} icon={status.icon}>{status.label}</Status>
@@ -50,8 +49,8 @@ const RequestCard = ({
             <div className="requestsList__cardBody">
                 <h2><Link className="requestsList__titleLink" to={requestPath}>{title}</Link></h2>
                 <ul className="requestsList__meta">
-                    <li><LocationIcon />{requestCity(request, cities)}</li>
-                    <li><UsersIcon />{studentsText(request)}</li>
+                    <li><Icon name="location" size={16} strokeWidth={1.5} />{requestCity(request, cities)}</li>
+                    <li><Icon name="users" size={16} />{studentsText(request)}</li>
                     {!isDraft && <li>{deadlineText(request)}</li>}
                 </ul>
             </div>
@@ -65,7 +64,7 @@ const RequestCard = ({
                 )}
                 {!isDraft && (hasResponses ? (
                     <Button variant="ghost" className="requestsList__responsesButton" onClick={() => onOpenResponses(request)}>
-                        <Icon name="request-inbox" source="product" />
+                        <Icon name="users" size={16} />
                         <span>Смотреть отклики ({responsesCount})</span>
                         {newResponsesCount > 0 && <CountBadge>+{newResponsesCount}</CountBadge>}
                     </Button>

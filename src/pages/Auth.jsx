@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { AlertDialog } from '../../design-system/components.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import LoginModal from '../components/auth/LoginModal.jsx';
 import RegisterModal from '../components/auth/RegisterModal.jsx';
@@ -10,7 +11,6 @@ import {
     REGISTRATION_PENDING_ROLE_KEY,
     REGISTRATION_USERNAME_KEY,
 } from '../services/authApi.js';
-import { getRecruiterMe } from '../services/getApi.js';
 import { resolveStudentOnboarding, STUDENT_STAGE } from '../services/studentOnboardingApi.js';
 import { useSession } from '../components/auth/sessionContext.js';
 import SessionFeedback from '../components/auth/SessionFeedback.jsx';
@@ -41,6 +41,7 @@ const Auth = () => {
     const { status, me, role } = useSession();
     const view = viewFromUrl(location.pathname, location.search);
     const [preparedRecruiter, setPreparedRecruiter] = useState(null);
+    const [registrationMessage, setRegistrationMessage] = useState(null);
     const confirmationPending = sessionStorage.getItem(EMAIL_CONFIRMATION_PENDING_KEY) === '1';
     const pendingRole = sessionStorage.getItem(REGISTRATION_PENDING_ROLE_KEY);
     const pendingUsername = sessionStorage.getItem(REGISTRATION_USERNAME_KEY);
@@ -53,16 +54,12 @@ const Auth = () => {
     const from = location.state?.from;
 
     useEffect(() => {
-        if (status !== 'authenticated' || stayForConfirmation || stayForRecruiter) return;
+        if (status !== 'authenticated' || stayForConfirmation || stayForRecruiter || registrationMessage) return;
         let cancelled = false;
 
         const resolveDestination = async () => {
             if (isRecruiterConfirmation) {
-                let email = String(me.email || '').trim();
-                if (!email) {
-                    const card = await getRecruiterMe().catch(() => null);
-                    email = String(card?.email || '').trim();
-                }
+                const email = String(me.email || '').trim();
                 if (cancelled) return;
 
                 sessionStorage.setItem(EMAIL_CONFIRMATION_PENDING_KEY, '1');
@@ -89,10 +86,10 @@ const Auth = () => {
 
         void resolveDestination();
         return () => { cancelled = true; };
-    }, [from, isRecruiterConfirmation, me, navigate, role, status, stayForConfirmation, stayForRecruiter, view]);
+    }, [from, isRecruiterConfirmation, me, navigate, role, status, stayForConfirmation, stayForRecruiter, view, registrationMessage]);
 
     if (view === 'login' && (status === 'checking' || status === 'unavailable')) return <SessionFeedback />;
-    if (status === 'authenticated' && !stayForConfirmation && !stayForRecruiter) return <SessionFeedback />;
+    if (status === 'authenticated' && !stayForConfirmation && !stayForRecruiter && !registrationMessage) return <SessionFeedback />;
 
     const handleClose = () => {
         navigate('/');
@@ -128,9 +125,13 @@ const Auth = () => {
             return;
         }
         const loginLine = username ? ` Логин для входа: ${username}.` : '';
-        alert(`Аккаунт создан! Профиль появится у рекрутеров после модерации администратором.${loginLine}`);
-        goToLogin();
+        setRegistrationMessage(`Профиль появится у рекрутеров после модерации администратором.${loginLine}`);
     };
+
+    if (registrationMessage) {
+        return <AlertDialog open theme="student" title="Аккаунт создан!" description={registrationMessage}
+            onDismiss={() => { setRegistrationMessage(null); goToLogin(); }} />;
+    }
 
     if (view === 'forgot-password') {
         return (
@@ -169,6 +170,7 @@ const Auth = () => {
                 key="student"
                 role="student"
                 onBack={goToRegister}
+                onExit={goToLogin}
                 onSuccess={handleRegisterSuccess}
             />
         );
@@ -180,6 +182,7 @@ const Auth = () => {
                 key="recruiter"
                 role="recruiter"
                 onBack={goToRegister}
+                onExit={goToLogin}
                 onSuccess={handleRegisterSuccess}
             />
         );

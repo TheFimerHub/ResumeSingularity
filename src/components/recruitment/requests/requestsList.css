@@ -68,7 +68,7 @@
     min-height: var(--ds-size-control);
     padding: 11px 0;
     color: var(--ds-text-secondary);
-    font: 400 16px/22px Stratos, Arial, sans-serif;
+    font: 350 16px/22px Stratos, Arial, sans-serif;
     cursor: pointer;
     list-style: none;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FieldHelp, PromptDialog } from '../../../design-system/components.jsx';
 import { useNavigate } from 'react-router-dom';
 import './studentProfileResume.css';
 import editIcon from '../../assets/icons/edit.svg';
@@ -13,7 +14,6 @@ import statusNotLookingIcon from '../../assets/icons/status-not-looking.svg';
 import busynessFulltimeIcon from '../../assets/icons/busyness-fulltime.svg';
 import busynessParttimeIcon from '../../assets/icons/busyness-parttime.svg';
 import busynessProjectIcon from '../../assets/icons/busyness-project.svg';
-import infoHintIcon from '../../assets/icons/info-hint.svg';
 import whiteFolder from '../../assets/folders/white_folder.png';
 import yellowFolder from '../../assets/folders/yellow_folder.png';
 import greenFolder from '../../assets/folders/green_folder.png';
@@ -127,25 +127,9 @@ const MiniEdit = ({ visible, onClick, label }) => {
     );
 };
 
-/** Info из Figma + совет Frame 886 (10287:13339), стрелка Vector 108 сверху. */
-const StatusInfoTip = ({ text }) => {
-    if (!text) return null;
-    return (
-        <span className="studentProfileResume__statusInfo">
-            <button
-                type="button"
-                className="studentProfileResume__statusInfoBtn"
-                aria-label="Подробнее"
-            >
-                <img src={infoHintIcon} alt="" width={14} height={14} aria-hidden="true" />
-            </button>
-            <span className="studentProfileResume__statusTooltip" role="tooltip">
-                <span className="studentProfileResume__statusTooltipArrow" aria-hidden="true" />
-                <span className="studentProfileResume__statusTooltipBody">{text}</span>
-            </span>
-        </span>
-    );
-};
+const StatusInfoTip = ({ text }) => text ? (
+    <FieldHelp compact label="Подробнее">{text}</FieldHelp>
+) : null;
 
 const calcAge = (birthDate) => {
     if (!birthDate) return null;
@@ -205,6 +189,8 @@ const StudentProfileResume = ({
     const navigate = useNavigate();
     const isOwner = variant === 'owner';
     const [linkCopied, setLinkCopied] = useState(false);
+    const [shareDialogOpen, setShareDialogOpen] = useState(false);
+    const [shareError, setShareError] = useState('');
     const [skillsExpanded, setSkillsExpanded] = useState(false);
     const [expandedExperienceIds, setExpandedExperienceIds] = useState(() => new Set());
     const [activeSection, setActiveSection] = useState(null);
@@ -340,7 +326,18 @@ const StudentProfileResume = ({
             await navigator.clipboard.writeText(resumeUrl);
             setLinkCopied(true);
         } catch {
-            window.prompt('Скопируйте ссылку на резюме:', resumeUrl);
+            setShareError('');
+            setShareDialogOpen(true);
+        }
+    };
+
+    const handleCopyFromDialog = async (value) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            setLinkCopied(true);
+            setShareDialogOpen(false);
+        } catch {
+            setShareError('Выделите ссылку и скопируйте её вручную (Ctrl+C или ⌘C).');
         }
     };
 
@@ -369,6 +366,10 @@ const StudentProfileResume = ({
 
     return (
         <div className={`studentProfileResume${isOwner ? ' is-editing' : ''}`}>
+            <PromptDialog open={shareDialogOpen} theme="student" title="Поделиться резюме"
+                description="Скопируйте ссылку на своё резюме и отправьте её получателю."
+                label="Ссылка на резюме" value={resumeUrl || ''} readOnly error={shareError}
+                onDismiss={() => setShareDialogOpen(false)} onConfirm={handleCopyFromDialog} confirmLabel="Копировать" />
             <div className="studentProfileResume__layout">
                 <aside className="studentProfileResume__sidebar">
                     <header className="studentProfileResume__profileCard">

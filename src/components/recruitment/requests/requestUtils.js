@@ -1,3 +1,5 @@
+import { parseApiTimestamp } from '../../../utils/apiTimestamp.js';
+import { readRecruitmentTitle } from '../../../utils/recruitmentForm.js';
 import {
     COOPERATION_FORMAT,
     REQUEST_STATUS,
@@ -57,10 +59,9 @@ export function responseResumePrompt(account, student, { readiness, hasLocalDraf
 
 export const PAPERWORK_CHOICES = { SELF_EMPLOYED: 'Самозанятость / ИП', LABOR_CODE: 'Трудовой договор', OTHER: 'Другое' };
 
-const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 export const REQUEST_STATUS_META = {
-    DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'neutral' },
+    DRAFT: { label: REQUEST_STATUS.DRAFT, tone: 'draft' },
     OPEN: { label: REQUEST_STATUS.OPEN, tone: 'success' },
     CLOSED: { label: REQUEST_STATUS.CLOSED, tone: 'neutral', icon: 'close' },
 };
@@ -92,7 +93,7 @@ export const requestKind = (request) => (
 );
 
 export function requestTitle(request, specialities = []) {
-    const title = String(request?.companyName ?? '').trim();
+    const title = readRecruitmentTitle(request);
     if (title) return title;
 
     const specialityNames = namesById(request?.specialityIds, specialities);
@@ -148,14 +149,6 @@ export function responseDateValue(response) {
         || null;
 }
 
-export function formatResponseDate(value) {
-    const date = parseDate(value);
-    if (!date) return null;
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}, ${hours}:${minutes}`;
-}
-
 export function studentName(response) {
     return [response?.firstName, response?.lastName].filter(Boolean).join(' ').trim() || 'Студент';
 }
@@ -178,6 +171,6 @@ export function avatarTone(seed) {
 }
 
 export function sortResponseDate(response) {
-    const date = parseDate(responseDateValue(response));
+    const date = parseApiTimestamp(responseDateValue(response));
     return date ? date.getTime() : 0;
 }

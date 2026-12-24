@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../design-system/components.jsx';
-import { DirectorySearch, EmptyState, FilterChoice, ViewSwitcher } from '../../design-system/list-patterns.jsx';
+import { DirectoryFilterGroup, DirectoryFilters, DirectorySearch, EmptyState, ViewSwitcher } from '../../design-system/list-patterns.jsx';
 import { OfferCard } from '../../design-system/offer-card.jsx';
 import { Icon } from '../../design-system/icons/index.jsx';
 import Header from '../components/header/Header.jsx';
@@ -14,7 +14,6 @@ import { filterRecruitmentRequests, listCatalogCities } from '../services/recrui
 import { getAllSkills, getAllSpecialities } from '../services/studentApi.js';
 import { catalogSearchTerms, matchesCatalogSearch } from '../utils/catalogSearch.js';
 import { COOPERATION_FORMAT, WEEKLY_LOAD, namesById } from './catalogFormat.js';
-import filterIcon from '../assets/icons/filterIcon.svg';
 import '../components/studentDirectory/studentDirectory.css';
 
 const PAGE_SIZE = 12;
@@ -46,7 +45,7 @@ function StudentOfferCard({ offer, title, cities, specialities }) {
 
     return (
         <OfferCard as={Link} to={`/recruitment-requests/${encodeURIComponent(String(offer.id))}`}
-            title={title} format={COOPERATION_FORMAT[offer.cooperationFormat]} formatTone={FORMAT_TONES[offer.cooperationFormat]}
+            title={title} company={offer.recruiterCompanyName?.trim()} format={COOPERATION_FORMAT[offer.cooperationFormat]} formatTone={FORMAT_TONES[offer.cooperationFormat]}
             salary={salary} description={offer.tasks?.trim()} specialities={specialities === '—' ? undefined : specialities}
             location={cities === '—' ? undefined : cities} workload={WEEKLY_LOAD[offer.weeklyLoad]} places={studentsText(offer)} />
     );
@@ -92,7 +91,7 @@ function StudentRequestsPage() {
         const specialityNames = namesById(offer.specialityIds, specialities.items);
         const cityNames = namesById(offer.cityIds, cities.items);
         if (searchTerms.length && !matchesCatalogSearch(searchTerms, [
-            title, offer.tasks, offer.qualificationRequirements, offer.workConditions, offer.extraInfo, offer.scheduleNote,
+            title, offer.recruiterCompanyName, offer.tasks, offer.qualificationRequirements, offer.workConditions, offer.extraInfo, offer.scheduleNote,
             specialityNames, cityNames, COOPERATION_FORMAT[offer.cooperationFormat], namesById(offer.skillIds, skills.items),
         ])) return [];
         return [{ offer, title, specialities: specialityNames, cities: cityNames }];
@@ -121,37 +120,21 @@ function StudentRequestsPage() {
             <main className="studentDirectory">
                 <header className="studentDirectory__heading"><h1>Предложения</h1></header>
                 <div className="studentDirectory__layout" data-filters-open={filtersOpen}>
-                    <aside className="studentDirectory__filters">
-                        <details open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
-                            <summary className="ds-directory-filter-title" data-active={hasFilters || undefined}>
-                                <img src={filterIcon} width={18} height={18} alt="" />Фильтры
-                                <span className="studentDirectory__chevron" aria-hidden="true" />
-                            </summary>
-                            <div className="studentDirectory__filterBody">
-                                <fieldset className="studentDirectory__filterGroup">
-                                    <legend>Формат сотрудничества</legend>
-                                    <div className="studentDirectory__options">
-                                        {Object.entries(COOPERATION_FORMAT).map(([id, label]) => (
-                                            <FilterChoice key={id} checked={formats.includes(id)} onChange={event => {
-                                                const checked = event.target.checked;
-                                                setFormats(previous => checked ? [...previous, id] : previous.filter(value => value !== id));
-                                                setPage(0);
-                                            }}>{label}</FilterChoice>
-                                        ))}
-                                    </div>
-                                </fieldset>
-                                <CatalogPicker id="offers-city" label="Город" placeholder="Поиск города"
-                                    catalog={cityCatalog} selected={cityIds} onChange={ids => { setCityIds(ids); setPage(0); }} />
-                                {hasFilters && <Button variant="ghost" className="studentDirectory__textButton" onClick={reset}>Сбросить фильтры</Button>}
-                                <Button className="studentDirectory__showResults" onClick={() => {
-                                    setFiltersOpen(false);
-                                    requestAnimationFrame(() => resultsHeading.current?.focus());
-                                }}>К результатам</Button>
-                            </div>
-                        </details>
-                    </aside>
+                    <DirectoryFilters className="studentDirectory__filters" bodyClassName="studentDirectory__filterBody"
+                        open={filtersOpen} onToggle={setFiltersOpen} active={hasFilters}>
+                        <DirectoryFilterGroup title="Формат сотрудничества"
+                            options={Object.entries(COOPERATION_FORMAT).map(([id, name]) => ({ id, name }))}
+                            selected={formats} onChange={values => { setFormats(values); setPage(0); }} />
+                        <CatalogPicker id="offers-city" label="Город" placeholder="Поиск города"
+                            catalog={cityCatalog} selected={cityIds} onChange={ids => { setCityIds(ids); setPage(0); }} />
+                        {hasFilters && <Button variant="ghost" className="studentDirectory__textButton" onClick={reset}>Сбросить фильтры</Button>}
+                        <Button className="studentDirectory__showResults" onClick={() => {
+                            setFiltersOpen(false);
+                            requestAnimationFrame(() => resultsHeading.current?.focus());
+                        }}>К результатам</Button>
+                    </DirectoryFilters>
                     <DirectorySearch className="studentDirectory__search" label="Поиск предложений"
-                        placeholder="Поиск по названию, описанию или навыкам" value={search} onChange={setSearch}
+                        placeholder="Поиск по названию, компании, описанию или навыкам" value={search} onChange={setSearch}
                         onSearch={value => { setQuery(value); setPage(0); }} />
                     <section className="studentDirectory__results" aria-labelledby="student-offers-results">
                         <div className="studentDirectory__resultHeading">

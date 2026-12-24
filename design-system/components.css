@@ -68,15 +68,29 @@
   display: grid; place-items: center; padding: 0; border: 0;
   background: transparent; color: var(--ds-text-secondary); cursor: pointer;
 }
-.ds-field-help-button { width: 28px; height: 24px; }
+.ds-field-help { position: relative; display: inline-flex; align-items: center; flex: none; }
+.ds-field-help[data-open] { z-index: 50; }
+.ds-field-help-button { width: 28px; height: 24px; border-radius: 8px; cursor: help; }
+.ds-field-help[data-compact] .ds-field-help-button { width: 14px; height: 14px; }
+.ds-field-help-button img { display: block; }
 .ds-field-tooltip {
-  position: absolute; z-index: 2; inset-block-start: 100%; inset-inline-start: 0;
-  width: max-content; max-width: min(100%, 300px);
-  padding: var(--ds-space-sm) var(--ds-space-md); box-sizing: border-box;
-  background: var(--ds-surface-page); color: var(--ds-text-primary);
-  border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-field);
-  font: var(--ds-font-body); font-size: 12px; line-height: 16px;
-  overflow-wrap: anywhere;
+  --ds-tooltip-shift: 0px;
+  position: absolute; z-index: 40; top: calc(100% + 13px); left: 50%;
+  transform: translateX(calc(-50% + var(--ds-tooltip-shift)));
+  width: 232px; max-width: calc(100vw - 24px);
+  padding: 16px 20px; box-sizing: border-box;
+  background: var(--ds-tooltip-surface, #232323); color: var(--ds-text-primary, #fff);
+  border-radius: var(--ds-radius-button, 12px);
+  font: 350 12px/1.4 Stratos, Arial, sans-serif; letter-spacing: 0.24px;
+  overflow-wrap: anywhere; white-space: normal; text-align: left;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 28%); pointer-events: none;
+}
+.ds-field-tooltip::before {
+  content: ''; position: absolute; top: -9px;
+  left: clamp(12px, calc(50% - var(--ds-tooltip-shift)), calc(100% - 12px));
+  transform: translateX(-50%);
+  border-left: 12px solid transparent; border-right: 12px solid transparent;
+  border-bottom: 10px solid var(--ds-tooltip-surface, #232323);
 }
 .ds-field-help-button:focus-visible, .ds-number-buttons button:focus-visible, .ds-calendar-trigger:focus-visible {
   outline: 2px solid var(--ds-focus); outline-offset: -2px;
@@ -84,6 +98,17 @@
 .ds-field-required { color: var(--ds-accent-text); }
 .ds-field[data-disabled] { color: var(--ds-text-disabled); }
 .ds-control { position: relative; min-width: 0; }
+.ds-field-action-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start; gap: var(--ds-space-md);
+}
+:is(.ds, [data-ds-theme]) .ds-field-action-row > .ds-button {
+  min-height: var(--ds-size-control); height: var(--ds-size-control);
+}
+@media (max-width: 700px) {
+  .ds-field-action-row { grid-template-columns: minmax(0, 1fr); }
+  .ds-field-action-row > .ds-button { justify-self: start; }
+}
 .ds-control :is(input, select, textarea) {
   box-sizing: border-box; font: var(--ds-font-body); width: 100%; min-width: 0; min-height: var(--ds-size-control);
   border: 0; border-bottom: 2px solid transparent;
@@ -106,16 +131,17 @@
 .ds-control[data-variant="toolbar"] select:hover { background: var(--ds-surface-panel); }
 .ds-control :is(input, select, textarea)[aria-invalid="true"],
 .ds-control :is(input, select, textarea)[aria-invalid="true"]:hover { border-bottom-color: var(--ds-error-text); }
-.ds-control :is(select, [readonly], :disabled) { padding-inline-end: 40px; }
+.ds-control :is(select, :disabled) { padding-inline-end: 40px; }
 .ds-control [readonly] {
   border-color: transparent; border-radius: var(--ds-radius-field);
-  background: transparent; color: var(--ds-text-secondary);
+  background: var(--ds-surface-control); color: var(--ds-text-secondary);
 }
 .ds-control :is(input, select, textarea):disabled {
   border-color: transparent; border-radius: var(--ds-radius-field);
-  background: var(--ds-surface-disabled); color: var(--ds-text-disabled); cursor: not-allowed;
+  background: var(--ds-surface-field-disabled); color: var(--ds-text-disabled); cursor: not-allowed;
   -webkit-text-fill-color: var(--ds-text-disabled); opacity: 1;
 }
+.ds-control :is(input, textarea):disabled::placeholder { color: var(--ds-text-disabled); }
 .ds-control textarea {
   display: block;
   padding-block: var(--ds-space-md);
@@ -144,12 +170,23 @@
   width: var(--ds-size-control); border-radius: var(--ds-radius-field);
 }
 .ds-calendar-trigger:hover { background: var(--ds-surface-hover); }
+.ds-control[data-password-toggle] input { padding-inline-end: var(--ds-size-control); }
+.ds-password-toggle {
+  position: absolute; inset-block: 0; inset-inline-end: 0;
+  width: var(--ds-size-control); display: grid; place-items: center;
+  border: 0; border-radius: var(--ds-radius-field); background: transparent;
+  color: var(--ds-text-secondary); cursor: pointer;
+}
+.ds-password-toggle:hover:not(:disabled) { background: var(--ds-surface-hover); color: var(--ds-text-primary); }
+.ds-password-toggle:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.ds-password-toggle:disabled { color: var(--ds-text-disabled); cursor: default; }
 .ds-control select { appearance: none; }
 .ds-control select option { color: var(--ds-text-primary); }
 .ds-field-icon {
   position: absolute; width: 18px; right: 12px; top: 50%;
   transform: translateY(-50%); pointer-events: none; color: var(--ds-text-disabled);
 }
+.ds-chevron { color: var(--ds-neutral-500); }
 .ds-prefix {
   position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
   color: var(--ds-text-secondary); pointer-events: none;
@@ -266,6 +303,8 @@ input:disabled ~ .ds-checkbox-mark { opacity: .48; }
   border-color: var(--ds-accent-solid);
   background: transparent;
 }
+.ds-radio-fields:disabled legend { color: var(--ds-text-disabled); }
+.ds-radio-fields:disabled .ds-choice { background: var(--ds-surface-field-disabled); border-color: transparent; }
 .ds-stepper { margin-top: var(--ds-space-sm); color: var(--ds-text-secondary); }
 .ds-stepper > p { margin: 0; font: var(--ds-font-body); }
 .ds-stepper > div { display: flex; gap: var(--ds-space-sm); }
@@ -306,6 +345,7 @@ input:disabled ~ .ds-checkbox-mark { opacity: .48; }
 .ds-message-dialog h2 { margin: 0; font: var(--ds-font-heading); }
 .ds-message-dialog p { margin: var(--ds-space-sm) 0 0; color: var(--ds-text-secondary); font: var(--ds-font-body); }
 .ds-message-dialog .ds-message-dialog__error { color: var(--ds-error-text); }
+.ds-message-dialog__field { margin-block-start: var(--ds-space-lg); }
 .ds-message-dialog__preview {
   margin: var(--ds-space-lg) 0 0;
   padding: var(--ds-space-md) var(--ds-space-lg);

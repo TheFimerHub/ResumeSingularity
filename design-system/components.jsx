@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import selectArrow from '../src/assets/icons/resume-select-arrow.svg';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons/index.jsx';
 import searchIcon from '../src/assets/icons/searchIcon.svg';
 import './tokens.css';
@@ -30,29 +29,57 @@ export function BackNavigation({ as: Element = 'button', children, className = '
   );
 }
 
-export function FieldHelp({ id, label = 'Подсказка к полю', children }) {
+export function FieldHelp({ id, label = 'Подсказка к полю', compact = false, children }) {
+  const generatedId = useId();
+  const tooltipId = id ?? generatedId;
+  const triggerRef = useRef(null);
+  const tooltipRef = useRef(null);
   const [open, setOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    function positionTooltip() {
+      const trigger = triggerRef.current.getBoundingClientRect();
+      const tooltip = tooltipRef.current;
+      const width = tooltip.offsetWidth;
+      const centeredLeft = trigger.left + (trigger.width - width) / 2;
+      const left = Math.max(12, Math.min(centeredLeft, window.innerWidth - width - 12));
+      tooltip.style.setProperty('--ds-tooltip-shift', `${left - centeredLeft}px`);
+    }
+
+    positionTooltip();
+    window.addEventListener('resize', positionTooltip);
+    return () => window.removeEventListener('resize', positionTooltip);
+  }, [open, children]);
+
   return (
-    <span className="ds-field-help"
+    <span className="ds-field-help" data-compact={compact || undefined} data-open={open || undefined}
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setOpen(true); }}
       onPointerLeave={(event) => {
         if (!event.currentTarget.contains(document.activeElement)) setOpen(false);
       }}>
-      <button type="button" className="ds-field-help-button" aria-label={label} aria-describedby={id}
+      <button ref={triggerRef} type="button" className="ds-field-help-button" aria-label={label} aria-describedby={tooltipId}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
         onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}>
-        <Icon name="info" size={18} />
+        <Icon name="info-hint" source="product" size={14} />
       </button>
-      <span className="ds-field-tooltip" id={id} role="tooltip" hidden={!open}>{children}</span>
+      <span ref={tooltipRef} className="ds-field-tooltip" id={tooltipId} role="tooltip" hidden={!open}>{children}</span>
     </span>
   );
 }
 
 export function Chevron({ className }) {
-  return <img className={className} src={selectArrow} alt="" />;
+  return (
+    <svg className={`ds-chevron ${className || ''}`} width={18} height={9} viewBox="0 0 18 9"
+      fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M0.5 2L8.68999 7.46L16.88 2" />
+    </svg>
+  );
 }
 
-export function Field({ id, label, hideLabel = false, variant = 'default', hint, help, error, prefix, options, disabled, readOnly, required, rows, onStepValue, calendar = false, ...props }) {
+export function Field({ id, label, hideLabel = false, variant = 'default', hint, help, error, prefix, options, disabled, readOnly, required, rows, onStepValue, calendar = false, passwordToggle = false, action, ...props }) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const generatedId = useId();
   const inputRef = useRef(null);
   const fieldId = id ?? generatedId;
@@ -60,7 +87,8 @@ export function Field({ id, label, hideLabel = false, variant = 'default', hint,
   const hasCalendar = calendar && !locked && typeof HTMLInputElement !== 'undefined'
     && typeof HTMLInputElement.prototype.showPicker === 'function';
   const hasStepper = !options && !rows && props.type === 'number' && Boolean(onStepValue);
-  const note = hint || (disabled ? 'Недоступно' : readOnly ? 'Только для чтения' : undefined);
+  const hasPasswordToggle = passwordToggle && props.type === 'password';
+  const note = hint ?? (readOnly && !disabled ? 'Только для чтения' : undefined);
   const inputProps = {
     id: fieldId,
     disabled,
@@ -78,37 +106,48 @@ export function Field({ id, label, hideLabel = false, variant = 'default', hint,
     if (candidate.value !== input.value) onStepValue(candidate.value);
   }
 
+  const control = (
+    <div className="ds-control" data-variant={variant} data-locked={locked || undefined} data-stepper={hasStepper || undefined} data-calendar={hasCalendar || undefined} data-password-toggle={hasPasswordToggle || undefined}>
+      {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
+      {options ? (
+        <select {...inputProps}>
+          {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+        </select>
+      ) : rows ? (
+        <textarea placeholder=" " {...inputProps} rows={rows} readOnly={readOnly} />
+      ) : <input placeholder={disabled ? '—' : ' '} {...inputProps} type={hasPasswordToggle && passwordVisible ? 'text' : props.type} ref={hasStepper || hasCalendar ? inputRef : undefined} readOnly={readOnly} />}
+      {disabled && !hasPasswordToggle
+        ? <Icon name="lock" className="ds-field-icon" size={18} />
+        : options && <Chevron className="ds-field-icon ds-select-arrow" />}
+      {hasPasswordToggle && (
+        <button type="button" className="ds-password-toggle" disabled={locked}
+          aria-controls={fieldId} aria-label={`${passwordVisible ? 'Скрыть' : 'Показать'} пароль${typeof label === 'string' ? `: ${label}` : ''}`}
+          onClick={() => setPasswordVisible((visible) => !visible)}>
+          <Icon name={passwordVisible ? 'eye-off' : 'eye'} size={18} />
+        </button>
+      )}
+      {hasCalendar && (
+        <button type="button" className="ds-calendar-trigger" aria-label={`Открыть календарь: ${label}`}
+          onClick={() => inputRef.current.showPicker()}>
+          <Icon name="calendar" source="product" size={16} />
+        </button>
+      )}
+      {hasStepper && !locked && (
+        <span className="ds-number-buttons">
+          <button type="button" aria-label={`Увеличить значение: ${label}`} onClick={() => stepNumber(1)} />
+          <button type="button" aria-label={`Уменьшить значение: ${label}`} onClick={() => stepNumber(-1)} />
+        </span>
+      )}
+    </div>
+  );
+
   return (
     <div className="ds-field" data-disabled={disabled || undefined}>
       <div className="ds-field-heading">
         <label htmlFor={fieldId} className={hideLabel ? 'ds-field-label--hidden' : undefined}>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</label>
         {help && <FieldHelp id={`${fieldId}-help`}>{help}</FieldHelp>}
       </div>
-      <div className="ds-control" data-variant={variant} data-locked={locked || undefined} data-stepper={hasStepper || undefined} data-calendar={hasCalendar || undefined}>
-        {prefix && <span aria-hidden="true" className="ds-prefix">{prefix}</span>}
-        {options ? (
-          <select {...inputProps}>
-            {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
-          </select>
-        ) : rows ? (
-          <textarea placeholder=" " {...inputProps} rows={rows} readOnly={readOnly} />
-        ) : <input placeholder={disabled ? '—' : ' '} {...inputProps} ref={hasStepper || hasCalendar ? inputRef : undefined} readOnly={readOnly} />}
-        {locked
-          ? <Icon name={disabled ? 'lock' : 'eye'} className="ds-field-icon" size={18} />
-          : options && <Chevron className="ds-field-icon ds-select-arrow" />}
-        {hasCalendar && (
-          <button type="button" className="ds-calendar-trigger" aria-label={`Открыть календарь: ${label}`}
-            onClick={() => inputRef.current.showPicker()}>
-            <Icon name="calendar" source="product" size={16} />
-          </button>
-        )}
-        {hasStepper && !locked && (
-          <span className="ds-number-buttons">
-            <button type="button" aria-label={`Увеличить значение: ${label}`} onClick={() => stepNumber(1)} />
-            <button type="button" aria-label={`Уменьшить значение: ${label}`} onClick={() => stepNumber(-1)} />
-          </span>
-        )}
-      </div>
+      {action ? <div className="ds-field-action-row">{control}{action}</div> : control}
       {note && (!error || hint) && <span id={`${fieldId}-note`} className="ds-field-note">{note}</span>}
       {error && <span id={`${fieldId}-error`} className="ds-field-error"><Icon name="warning" size={16} />{error}</span>}
     </div>
@@ -143,12 +182,12 @@ export function Tag({ children, selected, onClick, onRemove }) {
   return <span className="ds-tag">{children}</span>;
 }
 
-const statusIcons = { neutral: 'draft', success: 'check', warning: 'clock', error: 'warning', info: 'info' };
+const statusIcons = { neutral: 'draft', draft: 'draft', success: 'check', warning: 'clock', error: 'warning', info: 'info' };
 
 export function Status({ tone = 'neutral', icon = statusIcons[tone], children }) {
   return (
     <span className={`ds-status ds-status--${tone}`}>
-      {icon && <Icon name={icon} size={16} />}{children}
+      {icon && <Icon name={icon} size={16} strokeWidth={1.5} />}{children}
     </span>
   );
 }
@@ -173,17 +212,17 @@ export function Choice({ children, type = 'checkbox', switchStyle = false, ...pr
   );
 }
 
-export function RadioFields({ id, label, name, options, value, onChange, required, error }) {
+export function RadioFields({ id, label, name, options, value, onChange, required, error, disabled = false }) {
   const generatedId = useId();
   const groupId = id ?? generatedId;
   const errorId = error ? `${groupId}-error` : undefined;
   return (
-    <fieldset className="ds-radio-fields" aria-invalid={error ? true : undefined} aria-describedby={errorId}>
+    <fieldset className="ds-radio-fields" disabled={disabled} aria-invalid={error ? true : undefined} aria-describedby={errorId}>
       <legend>{label}{required && <span className="ds-field-required" aria-hidden="true"> *</span>}</legend>
       <div className="ds-radio-fields-options">
         {options.map(([option, text], index) => (
-          <Choice key={option} id={index === 0 ? groupId : undefined} type="radio" name={name} value={option} checked={value === option} required={required}
-            onChange={() => onChange(option)}>{text}</Choice>
+          <Choice key={option} id={index === 0 ? groupId : undefined} type="radio" name={name} value={option} checked={value === option} required={required} disabled={disabled}
+            onChange={() => onChange?.(option)}>{text}</Choice>
         ))}
       </div>
       {error && <p id={errorId} className="ds-field-error"><Icon name="warning" size={16} />{error}</p>}
@@ -223,7 +262,7 @@ export function Container({ variant = 'flat', children }) {
 
 export function MessageDialog({
   open, title, description, onDismiss, returnFocusRef, dismissLabel = 'Закрыть',
-  dismissDisabled = false, content, children,
+  dismissDisabled = false, content, children, theme,
 }) {
   const ref = useRef(null);
   const id = useId();
@@ -235,20 +274,61 @@ export function MessageDialog({
   }, [open]);
 
   return (
-    <dialog ref={ref} className="ds-message-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
+    <dialog ref={ref} className="ds-message-dialog" data-ds-theme={theme ? '' : undefined} data-role={theme}
+      aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
       onClose={() => returnFocusRef?.current?.focus()}
       onCancel={(event) => {
         event.preventDefault();
         if (!dismissDisabled) onDismiss();
       }}>
       <h2 id={`${id}-title`}>{title}</h2>
-      <p id={`${id}-description`}>{description}</p>
+      {description && <p id={`${id}-description`}>{description}</p>}
       {content}
       <div className="ds-message-dialog__actions">
         <Button variant={children ? 'secondary' : 'primary'} disabled={dismissDisabled} onClick={onDismiss}>{dismissLabel}</Button>
         {children}
       </div>
     </dialog>
+  );
+}
+
+export function ConfirmDialog({
+  onConfirm, confirmLabel = 'Подтвердить', dismissLabel = 'Отмена', danger = false,
+  busy = false, confirmDisabled = false, ...props
+}) {
+  return (
+    <MessageDialog {...props} dismissLabel={dismissLabel} dismissDisabled={busy}>
+      <Button variant={danger ? 'danger' : 'primary'} busy={busy} disabled={confirmDisabled} onClick={onConfirm}>
+        {confirmLabel}
+      </Button>
+    </MessageDialog>
+  );
+}
+
+export function AlertDialog({ dismissLabel = 'Понятно', ...props }) {
+  return <MessageDialog {...props} dismissLabel={dismissLabel} />;
+}
+
+export function PromptDialog({
+  label, value, onChange, onConfirm, confirmLabel = 'Сохранить', readOnly = false,
+  error, busy = false, ...props
+}) {
+  return (
+    <ConfirmDialog {...props} busy={busy} confirmLabel={confirmLabel}
+      onConfirm={() => onConfirm(value)}
+      content={(
+        <div className="ds-message-dialog__field">
+          <Field label={label} value={value} readOnly={readOnly} disabled={busy}
+            onChange={event => onChange?.(event.target.value)}
+            onFocus={event => { if (readOnly) event.currentTarget.select(); }}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !busy) {
+                event.preventDefault();
+                onConfirm(value);
+              }
+            }} error={error} />
+        </div>
+      )} />
   );
 }
 

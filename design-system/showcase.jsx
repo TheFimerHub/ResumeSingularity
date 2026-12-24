@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { BackNavigation, Button, Card, Choice, Container, DialogExample, Field, MessageDialog, Panel, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
+import { AlertDialog, BackNavigation, Button, Card, Choice, ConfirmDialog, Container, DialogExample, Field, MessageDialog, Panel, PromptDialog, RadioFields, Status, Stepper, Tag, TagSearch } from './components.jsx';
 import { Toast } from './toast.jsx';
 import { ListPatternsDemo } from './list-patterns-demo.jsx';
 import { OfferCardDemo } from './offer-card-demo.jsx';
@@ -14,7 +14,7 @@ import './showcase.css';
 
 const roles = { student: 'Студент', employer: 'Работодатель' };
 const groups = [
-  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['response-dialog', 'Диалог отклика'], ['invitation-preview', 'Приглашение'], ['toasts', 'Уведомления'], ['list-patterns', 'Вкладки и списки'], ['offer-cards', 'Предложения'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
+  ['buttons', 'Кнопки'], ['fields', 'Поля'], ['choices', 'Выбор и шаги'], ['patterns', 'Карточки и статусы'], ['dialogs', 'Диалоговые окна'], ['response-dialog', 'Диалог отклика'], ['invitation-preview', 'Приглашение'], ['toasts', 'Уведомления'], ['list-patterns', 'Вкладки и списки'], ['offer-cards', 'Предложения'], ['header-pattern', 'Хэдер'], ['student-profile', 'Профиль студента'], ['icons', 'Иконки'],
 ];
 const formats = [['', 'Не выбрано'], ['internship', 'Стажировка'], ['practice', 'Летняя практика'], ['project', 'Проект на семестр']];
 const cities = [['', 'Выберите город'], ['cheboksary', 'Чебоксары'], ['kazan', 'Казань'], ['moscow', 'Москва']];
@@ -90,7 +90,10 @@ function FieldsDemo() {
         <Field label="Фокус" data-preview="focus" />
         <Field label="Ошибка" type="email" defaultValue="anna@" error="Введите корректный адрес" />
         <Field label="Только чтение" type="email" value="anna@example.com" readOnly />
-        <Field label="Недоступно" hint="Откроется после подтверждения профиля" disabled />
+        <Field label="Почта аккаунта" type="email" value="anna@example.com" readOnly hint="Используется для входа"
+          action={<Button variant="secondary">Изменить</Button>} />
+        <Field label="Недоступно" placeholder="Должность" disabled />
+        <Field label="Пароль" type="password" passwordToggle defaultValue="example-password" autoComplete="new-password" />
         <Field label="Telegram" prefix="@" hint="Имя пользователя без @" />
         <Field label="Задачи" rows={3} placeholder="Опишите задачи" required />
         <Field label="Сколько студентов нужно" type="number" min={1} step={1} value={studentCount}
@@ -150,6 +153,8 @@ function ChoicesDemo() {
       </div>
       <RadioFields label="Оформление" name="contract-fields" value={contract} onChange={setContract}
         options={[['labor', 'Трудовой договор'], ['self-employed', 'Самозанятость / ИП'], ['other', 'Другое']]} />
+      <RadioFields label="Предпочтительный способ связи" name="disabled-contact-demo" value="" disabled
+        options={[["phone", "Телефон"], ["email", "Почта"], ["telegram", "Телеграм"]]} />
       <Stepper steps={steps} current={step} onChange={setStep} />
     </Panel>
   );
@@ -171,6 +176,33 @@ function ToastDemo() {
         </Button>
       </div>
       <Toast notification={notification} onDismiss={dismiss} />
+    </Panel>
+  );
+}
+
+function DialogVariantsDemo() {
+  const [dialog, setDialog] = useState(null);
+  const [value, setValue] = useState('Карьерный навигатор');
+  const dismiss = () => setDialog(null);
+  return (
+    <Panel title="Диалоговые окна" id="dialogs">
+      <div className="ds-actions">
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setDialog('confirm')}>Confirm · обычный</Button>
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setDialog('danger')}>Confirm · опасный</Button>
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setDialog('alert')}>Alert</Button>
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setDialog('prompt')}>Prompt · ввод</Button>
+        <Button variant="secondary" aria-haspopup="dialog" onClick={() => setDialog('copy')}>Prompt · копирование</Button>
+      </div>
+      <ConfirmDialog open={dialog === 'confirm'} title="Закрыть заявку?" description="Набор студентов по заявке завершится."
+        onDismiss={dismiss} onConfirm={dismiss} confirmLabel="Закрыть заявку" />
+      <ConfirmDialog open={dialog === 'danger'} title="Удалить заявку?" description="Восстановить заявку из кабинета нельзя."
+        onDismiss={dismiss} onConfirm={dismiss} confirmLabel="Удалить заявку" danger />
+      <AlertDialog open={dialog === 'alert'} title="Аккаунт создан!" description="Профиль появится после модерации."
+        onDismiss={dismiss} />
+      <PromptDialog open={dialog === 'prompt'} title="Введите название" description="Укажите название для проекта."
+        label="Название проекта" value={value} onChange={setValue} onDismiss={dismiss} onConfirm={dismiss} />
+      <PromptDialog open={dialog === 'copy'} title="Поделиться резюме" description="Скопируйте ссылку на резюме."
+        label="Ссылка на резюме" value="https://example.com/profile/student" readOnly onDismiss={dismiss} onConfirm={dismiss} confirmLabel="Копировать" />
     </Panel>
   );
 }
@@ -210,7 +242,7 @@ function PatternsDemo() {
     <>
       <Panel title="Статусы и диалоги" id="patterns">
         <div className="ds-actions">
-          <Status>Черновик</Status>
+          <Status tone="draft">Черновик</Status>
           <Status tone="success">Подтверждена</Status>
           <Status tone="warning">Ждёт решения</Status>
           <Status tone="error">Не удалось сохранить</Status>
@@ -324,6 +356,7 @@ export default function App() {
           <FieldsDemo />
           <ChoicesDemo />
           <PatternsDemo />
+          <DialogVariantsDemo />
           <ResponseDialogDemo />
           <InvitationPreviewDemo />
           <ToastDemo />
